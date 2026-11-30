@@ -1,0 +1,60 @@
+{
+  "name": "where-ships-wait-ingestion",
+  "max_concurrent_runs": 1,
+  "job_clusters": [
+    {
+      "job_cluster_key": "main",
+      "new_cluster": {
+        "spark_version": "<a current LTS Databricks Runtime>",
+        "node_type_id": "<a node type available in your workspace>",
+        "num_workers": 2
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_key": "download_and_bronze",
+      "job_cluster_key": "main",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Repos/<you>/where-ships-wait/ingestion/01_download_and_bronze",
+        "base_parameters": {
+          "catalog": "ships",
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31",
+          "workers": "8"
+        }
+      }
+    },
+    {
+      "task_key": "silver",
+      "depends_on": [
+        {
+          "task_key": "download_and_bronze"
+        }
+      ],
+      "job_cluster_key": "main",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Repos/<you>/where-ships-wait/ingestion/02_silver",
+        "base_parameters": {
+          "catalog": "ships",
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        }
+      }
+    },
+    {
+      "task_key": "zones_and_dimensions",
+      "job_cluster_key": "main",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Repos/<you>/where-ships-wait/ingestion/03_zones_and_dimensions",
+        "base_parameters": {
+          "catalog": "ships",
+          "repo_root": "/Workspace/Repos/<you>/where-ships-wait",
+          "start_date": "2021-10-01",
+          "end_date": "2024-12-31",
+          "require_ports": "yes"
+        }
+      }
+    }
+  ]
+}

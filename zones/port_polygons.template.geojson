@@ -1,0 +1,6 @@
+{
+  "type": "FeatureCollection",
+  "name": "port_polygons",
+  "comment": "Copy this file to port_polygons.geojson and add one Feature per port or berth area. Each Feature needs the properties name, zone_type (port or berth) and port_area (LA_LB, HOU or NYNJ). Coordinates are [longitude, latitude]. See zones/README.md.",
+  "features": []
+}

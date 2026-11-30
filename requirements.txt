@@ -1,0 +1,15 @@
+# Packages used by the ingestion layer (role A).
+# On Databricks, pyspark is already provided by the runtime: do not install it there.
+pandas>=2.2
+pyarrow>=15
+requests>=2.31
+zstandard>=0.22
+
+# Zones (ingestion/zones.py). On Databricks: %pip install geopandas shapely pyogrio
+geopandas>=0.14
+shapely>=2.0
+pyogrio>=0.7
+
+# Local development and tests only
+pyspark>=3.5
+pytest>=8
