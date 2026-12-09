@@ -13,3 +13,4 @@ pyogrio>=0.7
 # Local development and tests only
 pyspark>=3.5
 pytest>=8
+tabulate

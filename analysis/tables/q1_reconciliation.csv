@@ -1,0 +1,7 @@
+dataset,year,n_all,n_anchored,median_wait_anchored,share_gt24h_of_ALL_visits,share_gt24h_of_ANCHORED_visits
+raw table (incl. is_partial) = what Role B used,2021,3800,1214,70.811,0.2421,0.7578
+raw table (incl. is_partial) = what Role B used,2024,3531,815,43.682,0.1541,0.6675
+excluding is_partial (variant a),2021,3724,1194,69.8875,0.2422,0.7554
+excluding is_partial (variant a),2024,3477,802,43.194,0.1533,0.6646
+excluding is_partial + has_gaps=false (variant b),2021,2505,583,40.254,0.1517,0.6518
+excluding is_partial + has_gaps=false (variant b),2024,2782,585,35.37,0.1312,0.6239

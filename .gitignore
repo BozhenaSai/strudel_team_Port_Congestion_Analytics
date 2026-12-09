@@ -1,0 +1,6 @@
+.venv/
+analysis/data/
+*.parquet
+__pycache__/
+*.pyc
+analysis/docs/*.pdf

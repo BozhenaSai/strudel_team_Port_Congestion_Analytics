@@ -1,0 +1,13 @@
+port,year,window,mean_queue_excl_partial,mean_queue_incl_partial
+LA_LB,2021,first 14 days,12.122,18.098
+LA_LB,2021,last 14 days,2.408,2.973
+LA_LB,2024,first 14 days,3.182,6.592
+LA_LB,2024,last 14 days,2.131,2.298
+HOU,2021,first 14 days,20.563,28.033
+HOU,2021,last 14 days,24.202,30.318
+HOU,2024,first 14 days,28.506,35.131
+HOU,2024,last 14 days,33.482,45.768
+NYNJ,2021,first 14 days,0.506,0.518
+NYNJ,2021,last 14 days,0.896,0.976
+NYNJ,2024,first 14 days,0.345,0.345
+NYNJ,2024,last 14 days,0.574,0.655
