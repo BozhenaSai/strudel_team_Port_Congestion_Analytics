@@ -1,0 +1,13 @@
+port,stratum,visits_in_stratum,share_of_port_pct,sampled
+LA_LB,not anchored / no gaps,4119,57.2,9
+LA_LB,not anchored / has_gaps,1086,15.1,2
+LA_LB,anchored / no gaps,1168,16.2,2
+LA_LB,anchored / has_gaps,828,11.5,2
+HOU,not anchored / no gaps,6033,30.1,5
+HOU,not anchored / has_gaps,971,4.8,1
+HOU,anchored / no gaps,9913,49.4,7
+HOU,anchored / has_gaps,3134,15.6,2
+NYNJ,not anchored / no gaps,5860,77.6,11
+NYNJ,not anchored / has_gaps,965,12.8,2
+NYNJ,anchored / no gaps,533,7.1,1
+NYNJ,anchored / has_gaps,193,2.6,1

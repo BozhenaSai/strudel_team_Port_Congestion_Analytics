@@ -19,7 +19,8 @@ vol = pd.read_csv(TABLE_DIR / "q1_data_volume.csv")
 df = load_visits()
 raw = load_visits(drop_partial=False)
 
-VL = {"a_all": "(a) all visits", "b_no_gaps": "(b) has_gaps = false", "c_gap_le6": "(c) max_gap <= 6 h"}
+VL = {"a_all": "(a) all visits [HEADLINE]", "c_gap_le6": "(c) max_gap_hours <= 6 [robustness check]",
+      "b_no_gaps": "(b) has_gaps = false [LOWER BOUND: removes long visits]"}
 
 
 def md(d: pd.DataFrame) -> str:
@@ -75,21 +76,22 @@ P(md(r.rename(columns={"median_wait_anchored": "median wait, anchored (h)", "sha
 P("")
 
 P("## Q1 tables\n")
-P("`ALL` = the three ports pooled (dominated by HOU, about 55-60% of visits). Columns `median`..`p95` refer to `wait_hours` of the "
+P("Headline = variant (a); (c) = robustness check; (b) = lower bound only. `ALL` = the three ports pooled (dominated by HOU, about 55-60% of visits). Columns `median`..`p95` refer to `wait_hours` of the "
   "population named in the heading; `% anchored` and `% > 24 h` are percentages.\n")
-for v in ["a_all", "b_no_gaps"]:
+for v in ["a_all", "c_gap_le6", "b_no_gaps"]:
     P(f"### Variant {VL[v]} - population: ANCHORED visits only (wait_hours > 0)\n")
     P(stat_table(v, "anchored"))
     P("")
     P(f"### Variant {VL[v]} - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)\n")
     P(stat_table(v, "all"))
     P("")
-P("Variant (c) is in `tables/q1_wait_stats.csv`; it is within about 1-2 hours of (a) for every median.\n")
+P("Variant (c) stays within about 2 hours of (a) for every median, so it is the robustness check. Variant (b) is shown only as a lower bound: it "
+  "removes the visits with silent periods, and those are disproportionately the long ones (see next section).\n")
 
 P("## How much do the conclusions change with gap handling?\n")
 d = []
 for port in ["LA_LB", "HOU", "NYNJ"]:
-    for v in ["a_all", "b_no_gaps", "c_gap_le6"]:
+    for v in ["a_all", "c_gap_le6", "b_no_gaps"]:
         d.append({"port": port, "variant": VL[v],
                   "median anch. 2021": round(S(v, "anchored", port, 2021, "median"), 1),
                   "median anch. 2024": round(S(v, "anchored", port, 2024, "median"), 1),
@@ -103,7 +105,7 @@ P(f"\nThe gap filter is **not neutral**: in LA_LB, {la[la.year == 2021].has_gaps
   f"have gaps versus {la[la.year == 2024].has_gaps_share_anchored.iloc[0]*100:.0f}% in 2024 (and {la[la.year == 2021].has_gaps_share_not_anchored.iloc[0]*100:.0f}% / "
   f"{la[la.year == 2024].has_gaps_share_not_anchored.iloc[0]*100:.0f}% of the visits that did not anchor). A plausible reason (not tested) is that long waits are more likely to contain a silent period, "
   "or that ships at outer anchorages are received less well, so variant (b) cuts away mainly long waits and shrinks LA_LB 2021 the most. "
-  "Treat (b) as a lower bound for waiting time, and (a)/(c) as the better estimate of the typical wait; the gaps themselves are mostly "
+  "Decision: (a) is the headline, (c) the robustness check, and (b) only a lower bound for waiting time, because it removes long visits; the gaps themselves are mostly "
   "NOAA coverage outages (Role B's notes), not ships turning AIS off.\n")
 
 P("## Tail of the wait distribution (anchored visits, variant a)\n")
@@ -118,7 +120,7 @@ P(f"\nWaits of several weeks (up to {tail.max_wait.max():.0f} h = {tail.max_wait
 P("## Figures\n")
 P("- `figures/q1_hist_anchored_a_all.png`, `q1_hist_anchored_b_no_gaps.png`, `q1_hist_anchored_c_gap_le6.png`: histogram of `wait_hours` for **anchored "
   "visits**, log x-axis, one panel per port, 2021 (dashed outline) vs 2024 (filled); vertical lines = medians; y = % of that port-year's anchored visits per bin.")
-P("- `figures/q1_summary_variants.png`: median wait of anchored visits and share of ALL visits above 24 h, per port and year, for variants (a), (b), (c).")
+P("- `figures/q1_summary_variants.png`: median wait of anchored visits and share of ALL visits above 24 h, per port and year, for variants (a), (b), (c) (columns ordered as in the files; (b) is the lower bound).")
 P("- `figures/q1_queue_daily.png`: daily number of ships waiting at anchor per port (rows) and year (columns), variant (a) with the 7-day average of (b) overlaid.\n")
 
 # ---- queue
@@ -173,12 +175,14 @@ P(f"1. Most visits do not wait at all in NYNJ (only {S('a_all','all','NYNJ',2021
 P(f"2. Among visits that anchored, waiting is long and very skewed: the median is about {S('a_all','anchored','NYNJ',2021,'median'):.0f}-{S('a_all','anchored','NYNJ',2024,'median'):.0f} h in NYNJ, "
   f"{S('a_all','anchored','HOU',2021,'median'):.0f}-{S('a_all','anchored','HOU',2024,'median'):.0f} h in HOU and {la_a24:.0f}-{la_a21:.0f} h in LA_LB, while the 95th percentile reaches "
   f"{S('a_all','anchored','LA_LB',2021,'p95'):.0f} h (LA_LB 2021) and the mean is well above the median.")
-P(f"3. In LA_LB, shorter waiting in 2024 than in 2021 is observed: median wait of anchored visits {la_a21:.0f} h -> {la_a24:.0f} h and the share of all visits above 24 h "
-  f"{S('a_all','all','LA_LB',2021,'share_gt24h')*100:.0f}% -> {S('a_all','all','LA_LB',2024,'share_gt24h')*100:.0f}%; but the size of the drop depends on gap handling "
-  f"(variant b: {la_b21:.0f} h -> {la_b24:.0f} h, {S('b_no_gaps','all','LA_LB',2021,'share_gt24h')*100:.0f}% -> {S('b_no_gaps','all','LA_LB',2024,'share_gt24h')*100:.0f}%), so the direction is robust but the magnitude is not.")
+lc21, lc24 = S("c_gap_le6", "anchored", "LA_LB", 2021, "median"), S("c_gap_le6", "anchored", "LA_LB", 2024, "median")
+P(f"3. In LA_LB, shorter waiting in 2024 than in 2021 is observed (headline, variant a): median wait of anchored visits {la_a21:.0f} h -> {la_a24:.0f} h and the share of all visits above 24 h "
+  f"{S('a_all','all','LA_LB',2021,'share_gt24h')*100:.0f}% -> {S('a_all','all','LA_LB',2024,'share_gt24h')*100:.0f}%. The robustness check (c) gives {lc21:.0f} h -> {lc24:.0f} h. "
+  f"The lower bound (b, which removes long visits) shows a much smaller drop ({la_b21:.0f} h -> {la_b24:.0f} h, {S('b_no_gaps','all','LA_LB',2021,'share_gt24h')*100:.0f}% -> {S('b_no_gaps','all','LA_LB',2024,'share_gt24h')*100:.0f}%), "
+  "so the direction is robust and the size of the drop is uncertain.")
 P(f"4. HOU and NYNJ changed little between the years (HOU median {S('a_all','anchored','HOU',2021,'median'):.1f} -> {S('a_all','anchored','HOU',2024,'median'):.1f} h in (a), "
-  f"{S('b_no_gaps','anchored','HOU',2021,'median'):.1f} -> {S('b_no_gaps','anchored','HOU',2024,'median'):.1f} h in (b); NYNJ {S('a_all','anchored','NYNJ',2021,'median'):.1f} -> {S('a_all','anchored','NYNJ',2024,'median'):.1f} h); "
-  "the small increases in 2024 are not tested here (tests belong to Q2/Q3).")
+  f"{S('c_gap_le6','anchored','HOU',2021,'median'):.1f} -> {S('c_gap_le6','anchored','HOU',2024,'median'):.1f} h in (c); NYNJ {S('a_all','anchored','NYNJ',2021,'median'):.1f} -> {S('a_all','anchored','NYNJ',2024,'median'):.1f} h in (a)); "
+  "the small increases in 2024 are tested in the Q3 section of results_Q2_Q3.md.")
 P(f"5. The number of ships waiting at the same time in LA_LB averaged {la21.mean_queue_year:.1f} in 2021 and {la24.mean_queue_year:.1f} in 2024, with a summer peak in 2021 (August) rather than a steady rise through the year.\n")
 
 P("## Limits and honest caveats\n")

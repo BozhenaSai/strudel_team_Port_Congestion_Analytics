@@ -23,9 +23,9 @@ Role B reported a median of 70.8 h (2021) vs 43.7 h (2024) and a share above 24 
 
 ## Q1 tables
 
-`ALL` = the three ports pooled (dominated by HOU, about 55-60% of visits). Columns `median`..`p95` refer to `wait_hours` of the population named in the heading; `% anchored` and `% > 24 h` are percentages.
+Headline = variant (a); (c) = robustness check; (b) = lower bound only. `ALL` = the three ports pooled (dominated by HOU, about 55-60% of visits). Columns `median`..`p95` refer to `wait_hours` of the population named in the heading; `% anchored` and `% > 24 h` are percentages.
 
-### Variant (a) all visits - population: ANCHORED visits only (wait_hours > 0)
+### Variant (a) all visits [HEADLINE] - population: ANCHORED visits only (wait_hours > 0)
 
 | port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
 |:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
@@ -38,7 +38,7 @@ Role B reported a median of 70.8 h (2021) vs 43.7 h (2024) and a share above 24 
 | ALL    |   2021 |    16592 |       7586 |         45.7 |       39.1 |     65.1 |    81.3 |   148   |   214   |       66.1 |
 | ALL    |   2024 |    18211 |       8183 |         44.9 |       40.3 |     60.9 |    78.3 |   133.8 |   175.2 |       68   |
 
-### Variant (a) all visits - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)
+### Variant (a) all visits [HEADLINE] - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)
 
 | port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
 |:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
@@ -51,7 +51,33 @@ Role B reported a median of 70.8 h (2021) vs 43.7 h (2024) and a share above 24 
 | ALL    |   2021 |    16592 |       7586 |         45.7 |        0   |     29.7 |    34.3 |    89.5 |   140.3 |       30.2 |
 | ALL    |   2024 |    18211 |       8183 |         44.9 |        0   |     27.4 |    34.8 |    85.3 |   127.5 |       30.5 |
 
-### Variant (b) has_gaps = false - population: ANCHORED visits only (wait_hours > 0)
+### Variant (c) max_gap_hours <= 6 [robustness check] - population: ANCHORED visits only (wait_hours > 0)
+
+| port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
+|:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
+| LA_LB  |   2021 |     3633 |       1146 |         31.5 |       68.3 |    104.5 |   146   |   243.4 |   322.5 |       75.4 |
+| LA_LB  |   2024 |     3419 |        781 |         22.8 |       42.6 |     73.6 |    93.3 |   162.6 |   245.5 |       66.1 |
+| HOU    |   2021 |     8997 |       5993 |         66.6 |       38.5 |     59.8 |    76.1 |   128.4 |   179.7 |       66.7 |
+| HOU    |   2024 |    10786 |       6861 |         63.6 |       41.6 |     60.5 |    77.8 |   131.1 |   169.1 |       69.8 |
+| NYNJ   |   2021 |     3722 |        349 |          9.4 |       13.8 |     19.8 |    25.4 |    42.1 |    56.5 |       27.2 |
+| NYNJ   |   2024 |     3636 |        336 |          9.2 |       14.4 |     23.6 |    27.4 |    46.4 |    75.4 |       32.4 |
+| ALL    |   2021 |    16352 |       7488 |         45.8 |       39   |     64.8 |    81.1 |   146.2 |   212.2 |       66.2 |
+| ALL    |   2024 |    17841 |       7978 |         44.7 |       40   |     60.2 |    77.4 |   131.9 |   172.3 |       67.9 |
+
+### Variant (c) max_gap_hours <= 6 [robustness check] - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)
+
+| port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
+|:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
+| LA_LB  |   2021 |     3633 |       1146 |         31.5 |        0   |     33   |    19.5 |   117.4 |   196.3 |       23.8 |
+| LA_LB  |   2024 |     3419 |        781 |         22.8 |        0   |     16.8 |     0   |    52   |   101.1 |       15.1 |
+| HOU    |   2021 |     8997 |       5993 |         66.6 |       18.7 |     39.9 |    53.4 |   105.4 |   148   |       44.4 |
+| HOU    |   2024 |    10786 |       6861 |         63.6 |       17.9 |     38.5 |    54.4 |   105.7 |   144.4 |       44.4 |
+| NYNJ   |   2021 |     3722 |        349 |          9.4 |        0   |      1.9 |     0   |     0   |    12.7 |        2.6 |
+| NYNJ   |   2024 |     3636 |        336 |          9.2 |        0   |      2.2 |     0   |     0   |    13.5 |        3   |
+| ALL    |   2021 |    16352 |       7488 |         45.8 |        0   |     29.7 |    34.4 |    89.2 |   138.8 |       30.3 |
+| ALL    |   2024 |    17841 |       7978 |         44.7 |        0   |     26.9 |    34.5 |    83.8 |   125.1 |       30.4 |
+
+### Variant (b) has_gaps = false [LOWER BOUND: removes long visits] - population: ANCHORED visits only (wait_hours > 0)
 
 | port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
 |:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
@@ -64,7 +90,7 @@ Role B reported a median of 70.8 h (2021) vs 43.7 h (2024) and a share above 24 
 | ALL    |   2021 |    12473 |       5149 |         41.3 |       31.4 |     48.2 |    62.1 |   107.4 |   143   |       60   |
 | ALL    |   2024 |    15153 |       6465 |         42.7 |       36.9 |     54.2 |    71.1 |   118.8 |   153.4 |       65.3 |
 
-### Variant (b) has_gaps = false - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)
+### Variant (b) has_gaps = false [LOWER BOUND: removes long visits] - population: ALL visits (wait_hours >= 0; the median is 0 where most ships go straight to berth)
 
 | port   |   year |   visits |   anchored |   % anchored |   median h |   mean h |   p75 h |   p90 h |   p95 h |   % > 24 h |
 |:-------|-------:|---------:|-----------:|-------------:|-----------:|---------:|--------:|--------:|--------:|-----------:|
@@ -77,23 +103,23 @@ Role B reported a median of 70.8 h (2021) vs 43.7 h (2024) and a share above 24 
 | ALL    |   2021 |    12473 |       5149 |         41.3 |        0   |     19.9 |    23.7 |    63.5 |    97.3 |       24.8 |
 | ALL    |   2024 |    15153 |       6465 |         42.7 |        0   |     23.1 |    29.3 |    74   |   110.1 |       27.8 |
 
-Variant (c) is in `tables/q1_wait_stats.csv`; it is within about 1-2 hours of (a) for every median.
+Variant (c) stays within about 2 hours of (a) for every median, so it is the robustness check. Variant (b) is shown only as a lower bound: it removes the visits with silent periods, and those are disproportionately the long ones (see next section).
 
 ## How much do the conclusions change with gap handling?
 
-| port   | variant              |   median anch. 2021 |   median anch. 2024 |   % of all >24 h, 2021 |   % of all >24 h, 2024 |   n anchored 2021 |   n anchored 2024 |
-|:-------|:---------------------|--------------------:|--------------------:|-----------------------:|-----------------------:|------------------:|------------------:|
-| LA_LB  | (a) all visits       |                69.9 |                43.2 |                   24.2 |                   15.3 |              1194 |               802 |
-| LA_LB  | (b) has_gaps = false |                40.3 |                35.4 |                   15.2 |                   13.1 |               583 |               585 |
-| LA_LB  | (c) max_gap <= 6 h   |                68.3 |                42.6 |                   23.8 |                   15.1 |              1146 |               781 |
-| HOU    | (a) all visits       |                38.5 |                42   |                   44.4 |                   44.6 |              6019 |              7028 |
-| HOU    | (b) has_gaps = false |                32.3 |                38.5 |                   38.7 |                   41.5 |              4306 |              5607 |
-| HOU    | (c) max_gap <= 6 h   |                38.5 |                41.6 |                   44.4 |                   44.4 |              5993 |              6861 |
-| NYNJ   | (a) all visits       |                14   |                14.8 |                    2.6 |                    3.1 |               373 |               353 |
-| NYNJ   | (b) has_gaps = false |                12.3 |                13.9 |                    2   |                    2.4 |               260 |               273 |
-| NYNJ   | (c) max_gap <= 6 h   |                13.8 |                14.4 |                    2.6 |                    3   |               349 |               336 |
+| port   | variant                                                 |   median anch. 2021 |   median anch. 2024 |   % of all >24 h, 2021 |   % of all >24 h, 2024 |   n anchored 2021 |   n anchored 2024 |
+|:-------|:--------------------------------------------------------|--------------------:|--------------------:|-----------------------:|-----------------------:|------------------:|------------------:|
+| LA_LB  | (a) all visits [HEADLINE]                               |                69.9 |                43.2 |                   24.2 |                   15.3 |              1194 |               802 |
+| LA_LB  | (c) max_gap_hours <= 6 [robustness check]               |                68.3 |                42.6 |                   23.8 |                   15.1 |              1146 |               781 |
+| LA_LB  | (b) has_gaps = false [LOWER BOUND: removes long visits] |                40.3 |                35.4 |                   15.2 |                   13.1 |               583 |               585 |
+| HOU    | (a) all visits [HEADLINE]                               |                38.5 |                42   |                   44.4 |                   44.6 |              6019 |              7028 |
+| HOU    | (c) max_gap_hours <= 6 [robustness check]               |                38.5 |                41.6 |                   44.4 |                   44.4 |              5993 |              6861 |
+| HOU    | (b) has_gaps = false [LOWER BOUND: removes long visits] |                32.3 |                38.5 |                   38.7 |                   41.5 |              4306 |              5607 |
+| NYNJ   | (a) all visits [HEADLINE]                               |                14   |                14.8 |                    2.6 |                    3.1 |               373 |               353 |
+| NYNJ   | (c) max_gap_hours <= 6 [robustness check]               |                13.8 |                14.4 |                    2.6 |                    3   |               349 |               336 |
+| NYNJ   | (b) has_gaps = false [LOWER BOUND: removes long visits] |                12.3 |                13.9 |                    2   |                    2.4 |               260 |               273 |
 
-The gap filter is **not neutral**: in LA_LB, 51% of anchored visits in 2021 have gaps versus 27% in 2024 (and 24% / 18% of the visits that did not anchor). A plausible reason (not tested) is that long waits are more likely to contain a silent period, or that ships at outer anchorages are received less well, so variant (b) cuts away mainly long waits and shrinks LA_LB 2021 the most. Treat (b) as a lower bound for waiting time, and (a)/(c) as the better estimate of the typical wait; the gaps themselves are mostly NOAA coverage outages (Role B's notes), not ships turning AIS off.
+The gap filter is **not neutral**: in LA_LB, 51% of anchored visits in 2021 have gaps versus 27% in 2024 (and 24% / 18% of the visits that did not anchor). A plausible reason (not tested) is that long waits are more likely to contain a silent period, or that ships at outer anchorages are received less well, so variant (b) cuts away mainly long waits and shrinks LA_LB 2021 the most. Decision: (a) is the headline, (c) the robustness check, and (b) only a lower bound for waiting time, because it removes long visits; the gaps themselves are mostly NOAA coverage outages (Role B's notes), not ships turning AIS off.
 
 ## Tail of the wait distribution (anchored visits, variant a)
 
@@ -113,7 +139,7 @@ Waits of several weeks (up to 994 h = 41 days) are probably not queueing for a b
 ## Figures
 
 - `figures/q1_hist_anchored_a_all.png`, `q1_hist_anchored_b_no_gaps.png`, `q1_hist_anchored_c_gap_le6.png`: histogram of `wait_hours` for **anchored visits**, log x-axis, one panel per port, 2021 (dashed outline) vs 2024 (filled); vertical lines = medians; y = % of that port-year's anchored visits per bin.
-- `figures/q1_summary_variants.png`: median wait of anchored visits and share of ALL visits above 24 h, per port and year, for variants (a), (b), (c).
+- `figures/q1_summary_variants.png`: median wait of anchored visits and share of ALL visits above 24 h, per port and year, for variants (a), (b), (c) (columns ordered as in the files; (b) is the lower bound).
 - `figures/q1_queue_daily.png`: daily number of ships waiting at anchor per port (rows) and year (columns), variant (a) with the 7-day average of (b) overlaid.
 
 ## Queue dynamics (Task 4)
@@ -154,8 +180,8 @@ Within-year summary, variant (a):
 
 1. Most visits do not wait at all in NYNJ (only 10% / 10% of visits in 2021 / 2024 anchored), a minority do in LA_LB (32% / 23%), and most do in HOU (67% / 64%).
 2. Among visits that anchored, waiting is long and very skewed: the median is about 14-15 h in NYNJ, 39-42 h in HOU and 43-70 h in LA_LB, while the 95th percentile reaches 322 h (LA_LB 2021) and the mean is well above the median.
-3. In LA_LB, shorter waiting in 2024 than in 2021 is observed: median wait of anchored visits 70 h -> 43 h and the share of all visits above 24 h 24% -> 15%; but the size of the drop depends on gap handling (variant b: 40 h -> 35 h, 15% -> 13%), so the direction is robust but the magnitude is not.
-4. HOU and NYNJ changed little between the years (HOU median 38.5 -> 42.0 h in (a), 32.3 -> 38.5 h in (b); NYNJ 14.0 -> 14.8 h); the small increases in 2024 are not tested here (tests belong to Q2/Q3).
+3. In LA_LB, shorter waiting in 2024 than in 2021 is observed (headline, variant a): median wait of anchored visits 70 h -> 43 h and the share of all visits above 24 h 24% -> 15%. The robustness check (c) gives 68 h -> 43 h. The lower bound (b, which removes long visits) shows a much smaller drop (40 h -> 35 h, 15% -> 13%), so the direction is robust and the size of the drop is uncertain.
+4. HOU and NYNJ changed little between the years (HOU median 38.5 -> 42.0 h in (a), 38.5 -> 41.6 h in (c); NYNJ 14.0 -> 14.8 h in (a)); the small increases in 2024 are tested in the Q3 section of results_Q2_Q3.md.
 5. The number of ships waiting at the same time in LA_LB averaged 14.4 in 2021 and 6.8 in 2024, with a summer peak in 2021 (August) rather than a steady rise through the year.
 
 ## Limits and honest caveats
