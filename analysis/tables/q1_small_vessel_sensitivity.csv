@@ -1,0 +1,17 @@
+port,year,set,visits,anchored,share_anchored_pct,median_wait_anchored_h,share_gt24h_of_all_pct
+LA_LB,2021,all visits (variant a),3724,1194,32.1,69.9,24.2
+LA_LB,2021,excluding length < 50 m,3453,1120,32.4,74.6,26.1
+LA_LB,2024,all visits (variant a),3477,802,23.1,43.2,15.3
+LA_LB,2024,excluding length < 50 m,3395,798,23.5,43.8,15.7
+HOU,2021,all visits (variant a),9033,6019,66.6,38.5,44.4
+HOU,2021,excluding length < 50 m,8953,6019,67.2,38.5,44.8
+HOU,2024,all visits (variant a),11018,7028,63.8,42.0,44.6
+HOU,2024,excluding length < 50 m,10479,6988,66.7,42.3,46.8
+NYNJ,2021,all visits (variant a),3835,373,9.7,14.0,2.6
+NYNJ,2021,excluding length < 50 m,3644,338,9.3,15.0,2.7
+NYNJ,2024,all visits (variant a),3716,353,9.5,14.8,3.1
+NYNJ,2024,excluding length < 50 m,3502,320,9.1,17.0,3.3
+ALL,2021,all visits (variant a),16592,7586,45.7,39.1,30.2
+ALL,2021,excluding length < 50 m,16050,7477,46.6,39.9,31.2
+ALL,2024,all visits (variant a),18211,8183,44.9,40.3,30.5
+ALL,2024,excluding length < 50 m,17376,8106,46.7,40.8,32.0

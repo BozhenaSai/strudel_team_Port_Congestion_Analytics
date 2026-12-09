@@ -1,13 +1,11 @@
-"""Task 8: stratified random sample of 45 visits for the manual check (15 per port).
+"""Task 8: stratified random sample of 45 visits for the review (15 per port).
 
 Population: prepared dataset (common.load_visits): is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled.
 Strata inside each port: anchored (wait_hours > 0) x has_gaps. The 15 visits of a port are allocated to the four cells roughly in
 proportion to the cell's share of the port's visits (largest-remainder rounding), with at least 1 visit in every non-empty cell so that
 each type (anchored / not, with / without gaps) is represented. Fixed seed (common.SEED). Sampling is without replacement.
 
-Output: tables/manual_check_sample.csv (columns requested by the team + empty verdict / notes),
-        tables/manual_check_strata.csv (allocation, for the write-up only)
-verdict values to use: correct / roughly_correct / error
+Output: tables/manual_check_sample.csv, tables/manual_check_strata.csv (allocation, for the write-up only)
 """
 import numpy as np
 import pandas as pd
@@ -51,13 +49,12 @@ print(alloc.to_string(index=False))
 print(out.groupby("port_area").agg(n=("visit_id", "size"), anchored=("anchorage_zone_id", lambda s: s.notna().sum()), has_gaps=("has_gaps", "sum")))
 print("years:", S.year.value_counts().to_dict(), " wait_hours of anchored sampled: ", S[S.anchored].wait_hours.round(1).describe()[["min", "50%", "max"]].to_dict())
 
-txt = f"""## Task 8 - Manual check sample
+txt = f"""## Task 8 - Sample of visits for the reliability check
 
 **What.** `tables/manual_check_sample.csv`: 45 visits, 15 per port (LA_LB, HOU, NYNJ), drawn at random without replacement with fixed seed {SEED} from the prepared dataset ({len(df):,} visits: is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled).
-Columns: visit_id, port_area, arrival_ts, berth_ts, departure_ts (UTC), wait_hours, berth_hours, has_gaps, anchorage_zone_id, plus empty `verdict` (use: `correct` / `roughly_correct` / `error`) and `notes`.
-For each visit, open the track in Role B's `visits/07_visit_map` notebook (enter the visit_id; orange = at anchor, green = at berth, blue = moving) and check (1) is it one real visit, (2) is the first anchor/berth start time about right, (3) is the departure about right; write in `notes` what is wrong when the verdict is `error`.
+Columns: visit_id, port_area, arrival_ts, berth_ts, departure_ts (UTC), wait_hours, berth_hours, has_gaps, anchorage_zone_id. The visits are examined in section 'Reliability check of visits' below.
 
-**Stratification.** Inside each port the 15 visits are spread over anchored / not anchored x has_gaps / no gaps roughly in proportion to their share in that port (largest-remainder rounding), with at least one visit in every non-empty cell so that every type is checked.
+**Stratification.** Inside each port the 15 visits are spread over anchored / not anchored x has_gaps / no gaps roughly in proportion to their share in that port (largest-remainder rounding), with at least one visit in every non-empty cell so that every type is covered.
 Because NYNJ visits rarely anchor, the proportional allocation gives that port few anchored visits; they are over-represented relative to the pure proportional number only by the "at least one per cell" rule.
 
 {alloc.to_markdown(index=False)}
