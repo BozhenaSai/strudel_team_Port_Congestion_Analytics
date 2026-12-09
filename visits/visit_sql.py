@@ -1,9 +1,8 @@
-"""SQL for role B: zoned points, port visits and the vessel dimension (SCD Type 2).
+"""SQL templates for the visit pipeline: zoned points, port visits and dim_vessel (SCD Type 2).
 
-All logic is plain Spark SQL (window functions, H3 and ST functions); there is
-no Python UDF per point. The notebooks in this folder fill in the parameters
-from widgets and run the statements with ``spark.sql``. Every threshold is a
-parameter, the defaults below were chosen on March 2024 data.
+Everything is plain Spark SQL (window functions, H3 and ST functions), no Python UDFs.
+The notebooks fill the parameters from widgets and run the statements with ``spark.sql``.
+All thresholds are parameters; we tuned the defaults on March 2024 data.
 
 Tables written here:
     <catalog>.silver.silver_ais_zoned   silver_ais points of cargo/tanker ships + zone_id, zone_type
@@ -53,7 +52,7 @@ CREATE TABLE IF NOT EXISTS {catalog}.silver.silver_ais_zoned (
   zone_type STRING COMMENT 'anchorage / port / berth, NULL outside all zones'
 )
 CLUSTER BY (port_area, event_date)
-COMMENT 'silver_ais points of cargo and tanker ships with the zone they are in (role B)'
+COMMENT 'silver_ais points of cargo and tanker ships with the zone they are in'
 """
 
 # Candidate pairs come from an equi-join on the H3 cell (zone polygons are
@@ -123,7 +122,7 @@ CREATE TABLE IF NOT EXISTS {catalog}.gold.fct_port_visit (
   arrival_date DATE COMMENT 'date of arrival_ts, used to rewrite a date range'
 )
 CLUSTER BY (port_area, arrival_date)
-COMMENT 'one row per reconstructed port visit (role B)'
+COMMENT 'one row per reconstructed port visit'
 """
 
 # Steps (all per ship, ordered by time):
@@ -278,7 +277,7 @@ CREATE TABLE IF NOT EXISTS {catalog}.gold.dim_vessel (
   is_current BOOLEAN
 )
 CLUSTER BY (mmsi)
-COMMENT 'vessel attributes over time, SCD Type 2 (role B)'
+COMMENT 'vessel attributes over time, SCD Type 2'
 """
 
 # One MERGE per date range. Ranges must be loaded in time order (2021 before

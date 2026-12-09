@@ -37,10 +37,10 @@ args, full_refresh
 
 spark.sql(vs.render(vs.CREATE_DIM_VESSEL, **args))
 if full_refresh:
-    # DELETE needs only MODIFY (TRUNCATE needs ownership); the Job runs as its owner, not the table owner
+    # DELETE instead of TRUNCATE: TRUNCATE needs ownership, and the Job doesn't own this table
     spark.sql(f"DELETE FROM {args['catalog']}.gold.dim_vessel")
 
-# Months without data (for example 2022-2023) are skipped by the MERGE itself: no rows, no change.
+# skip months we have no data for (2022-2023)
 for start, end in vs.month_chunks(args["start_date"], args["end_date"], 1):
     if spark.sql(f"SELECT 1 FROM {args['catalog']}.silver.silver_ais_zoned "
                  f"WHERE event_date BETWEEN DATE'{start}' AND DATE'{end}' LIMIT 1").isEmpty():

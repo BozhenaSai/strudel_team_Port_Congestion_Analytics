@@ -1,8 +1,8 @@
-# How port visits are rebuilt from AIS (role B)
+# How port visits are rebuilt from AIS
 
 AIS gives one GPS position per ship roughly every 3 minutes; there is no record of when a ship
 arrived, waited or berthed. We rebuild every port visit from the positions alone, with zones from
-`gold.dim_zone` (62 official NOAA anchorages, 29 port polygons derived from AIS by role A).
+`gold.dim_zone` (62 official NOAA anchorages, 29 port polygons derived from where ships moor).
 
 Code: `visits/visit_sql.py` (all SQL and thresholds), notebooks `04`–`07`. Everything is Spark SQL with
 window functions; there is no Python UDF per point.
@@ -109,7 +109,7 @@ stricter cut.
 ## 6. Limitations
 
 * Times are estimates from GPS and speed; there are no official arrival or berth times to compare.
-  The manual check of a sample of visits (role C, notebook `07_visit_map`) is the only validation.
+  The manual check of a sample of visits on the map (notebook `07_visit_map`) is the only validation.
 * Port polygons are derived from where ships were moored in 2021 and 2024, so a berth used only
   rarely may be missing. In Houston, Texas City, Galveston and Freeport count as `HOU`.
 * In late 2021 Los Angeles moved the queue far offshore (ships waited outside the anchorages, out
