@@ -75,7 +75,7 @@ Rules and thresholds are in `ingestion/pipeline.py` (section 2) and `ingestion/c
   from `vessel_type_code`.
 - The NOAA download and the Databricks notebooks have not been run end to end yet: the logic is tested on
   synthetic files only (`tests/`).
-## Analysis (Role C)
+## Analysis
 
 `analysis/` answers three questions from `ships.gold.fct_port_visit` (35,332 visits, 2021 and 2024):
 **Q1** how long do ships wait at anchor and how does the queue behave; **Q2** what is waiting associated with
