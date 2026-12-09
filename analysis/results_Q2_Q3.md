@@ -121,6 +121,7 @@ NYNJ Jan 2021 (n=28); NYNJ Feb 2021 (n=24); NYNJ Jul 2021 (n=23); NYNJ Oct 2021 
 - Visits that are close in time are correlated (same weather, same congestion episode, same vessel returning), so the p-values and bootstrap intervals, which treat visits as independent, are **optimistic** (too narrow). The monthly intervals are not adjusted for the 36 comparisons per figure: a few intervals excluding 0 are expected by chance.
 - Waiting time is estimated from GPS (first stop in an anchorage to first stop at berth); there are no official timestamps to validate it. HOU includes Texas City, Galveston and Freeport; container ships and bulk carriers cannot be separated.
 - January and December values are affected by the `is_partial` exclusion (see the table above): visits already waiting on 1 Jan, or not finished on 31 Dec, are dropped in both years, which biases January waits downward more in a year with a large queue (LA_LB 2021). The January LA_LB difference is therefore probably understated, not overstated, but this was not quantified.
+- Role B documents (visits/ALGORITHM.md) that in late 2021 the LA queue moved far offshore, outside the zones, so 2021 LA_LB waits are probably underestimated and the LA_LB 2021-2024 difference is probably understated, which is the same direction as the `is_partial` effect. Not quantified.
 - Jan 2021 vs Jan 2024 and Oct-Dec compare two single years; a difference between two years is associated with many things (cargo mix, vessel schedules, weather, AIS coverage, the quality of the visit reconstruction) that are not separated here.
 - Anchored-only statistics condition on having anchored, and the share that anchored differs between years (LA_LB January, HOU), so the anchored populations of 2021 and 2024 are not exactly comparable; the ALL-visits statistics are shown next to them for that reason.
 - The year-wide NYNJ comparison is the only one with reasonable data; monthly NYNJ results (12 of the 24 NYNJ port-months have fewer than 30 anchored visits) should not be used.
@@ -339,7 +340,7 @@ Status uses my threshold of 0.5 m (sensitivity: the 1 m version is in `tables/q7
 | NYNJ   | Tanker        |   2024 |                       951 |                       9.9 |                      8.6 |                 0   |                    33.6 |                     4.7 |                61.6 |
 
 **Warning - the two years are not comparable for draft.** In 2021 78% of the visits have exactly the same draft before and after, in 2024 only 31%, and the median `draft_before` is 11.3 m in 2021 vs 8.9 m in 2024. The share of visits with a clear draft change is several times higher in 2024 in every port and type.
-This looks like a difference in how the draft is reported or processed between the 2021 and 2024 source data (or in how draft_before/draft_after were taken), not a real difference in cargo operations. It should be checked with Role A/B before any loaded/unloaded analysis across years.
+This looks like a difference in how the draft is reported or processed between the 2021 and 2024 source data, not a real difference in cargo operations. One possible mechanism: visits/ALGORITHM.md says that missing static values are filled with the last known value in `dim_vessel`, which would make draft_before equal draft_after more often wherever the crew updates the draft less often. It should be checked with Role A/B before any loaded/unloaded analysis across years.
 
 Overall, 16.2% of the 32,793 visits show a draft decrease, 18.7% an increase and 65.1% no clear change; 52.2% have exactly the same draft before and after.
 
@@ -386,24 +387,23 @@ Figures: `figures/q7_draft_change.png` (histogram of the draft change by port, v
 
 1. **Draft is available for about 94% of the visits** (89.4% in 2021, 98.6% in 2024), so any loaded/unloaded analysis covers only that part and the 2021 sample is somewhat smaller.
 2. **The draft change is not usable across years** (see the warning: 78% unchanged in 2021 vs 31% in 2024). Within 2024 the pattern is consistent with ships unloading in LA_LB (cargo: 39% decreased vs 8% increased) and loading in HOU (tankers: 50% increased vs 11% decreased); this is an interpretation, not a verified cargo status. In 2021 most visits show no change at all.
-3. **Longer ships spend longer at berth**: Spearman rho 0.24 for all ports, 0.54 in LA_LB, 0.19 in HOU, 0.33 in NYNJ (variant c: 0.24 overall). The association is weak and port-dependent (see the medians by length class); it does not tell which of size, ship type or cargo operation is behind it. **Surprising value to check:** in LA_LB ships of 300 m or more (n = 2,157; 93% cargo) have a median berth time of 110 h (4.6 days) and 97% of them have a single berth stop, so it is not caused by several stops; it should be looked at in the manual check (is the berth zone catching ships that are still working elsewhere, or really long stays?).
+3. **Longer ships spend longer at berth**: Spearman rho 0.24 for all ports, 0.54 in LA_LB, 0.19 in HOU, 0.33 in NYNJ (variant c: 0.24 overall). The association is weak and port-dependent (see the medians by length class); it does not tell which of size, ship type or cargo operation is behind it. **Surprising value to check:** in LA_LB ships of 300 m or more (n = 2,157; 93% cargo) have a median berth time of 110 h (4.6 days) and 97% of them have a single berth stop, so it is not caused by several stops; it should be looked at in the reliability check (is the berth zone catching ships that are still working elsewhere, or really long stays?).
 
 ### Limitations (Task 7)
 
 - Draft is crew-entered, often not updated and missing for part of the visits; "loaded / unloaded" is inferred from a change of at least 0.5 m and is not a verified cargo status. Which direction counts as loading depends on whether the port is an import or export port for that cargo.
-- `berth_hours` runs from the first berth stop start to the last berth stop end, so it includes any period between berth stops (`n_berth_stops` > 1) and layups; winsorizing at the 99th percentile limits but does not remove their influence on means.
+- `berth_hours` is the total time of the berth stops (visits/ALGORITHM.md; shifting between berths is not counted), so lay-ups and repairs are included; winsorizing at the 99th percentile limits but does not remove their influence on means.
 - Container ships and bulk carriers cannot be separated; HOU includes Texas City, Galveston and Freeport; length is AIS-reported (missing for 1.5% of visits).
 - Correlations and group medians are marginal associations; visits are not independent (same vessel returns, same weeks), so intervals are optimistic.
 <!-- END task7_draft_berth -->
 
 <!-- BEGIN task8_manual_check -->
-## Task 8 - Manual check sample
+## Task 8 - Sample of visits for the reliability check
 
 **What.** `tables/manual_check_sample.csv`: 45 visits, 15 per port (LA_LB, HOU, NYNJ), drawn at random without replacement with fixed seed 20241210 from the prepared dataset (34,803 visits: is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled).
-Columns: visit_id, port_area, arrival_ts, berth_ts, departure_ts (UTC), wait_hours, berth_hours, has_gaps, anchorage_zone_id, plus empty `verdict` (use: `correct` / `roughly_correct` / `error`) and `notes`.
-For each visit, open the track in Role B's `visits/07_visit_map` notebook (enter the visit_id; orange = at anchor, green = at berth, blue = moving) and check (1) is it one real visit, (2) is the first anchor/berth start time about right, (3) is the departure about right; write in `notes` what is wrong when the verdict is `error`.
+Columns: visit_id, port_area, arrival_ts, berth_ts, departure_ts (UTC), wait_hours, berth_hours, has_gaps, anchorage_zone_id. The visits are examined in section 'Reliability check of visits' below.
 
-**Stratification.** Inside each port the 15 visits are spread over anchored / not anchored x has_gaps / no gaps roughly in proportion to their share in that port (largest-remainder rounding), with at least one visit in every non-empty cell so that every type is checked.
+**Stratification.** Inside each port the 15 visits are spread over anchored / not anchored x has_gaps / no gaps roughly in proportion to their share in that port (largest-remainder rounding), with at least one visit in every non-empty cell so that every type is covered.
 Because NYNJ visits rarely anchor, the proportional allocation gives that port few anchored visits; they are over-represented relative to the pure proportional number only by the "at least one per cell" rule.
 
 | port   | stratum                 |   visits_in_stratum |   share_of_port_pct |   sampled |
@@ -425,3 +425,62 @@ Because NYNJ visits rarely anchor, the proportional allocation gives that port f
 The check can only judge the track against the zones as drawn (zones were derived from the data); it cannot validate waiting time against official records.
 The random sample may not contain the cases flagged in this analysis as suspicious. If time allows, a small extra targeted sample would be useful: HOU anchored visits arriving on 2024-07-09, LA_LB anchored visits on the burst days listed in `tables/q1_queue_anomalies.csv`, and LA_LB ships of 300 m or more with berth times above 100 h (see Task 7).
 <!-- END task8_manual_check -->
+
+<!-- BEGIN manual_check_ai -->
+## Reliability check of visits
+
+**Reliability check:** 30 sampled visits (10 per port) were reviewed on maps with automatic checks; 12 correct, 11 roughly correct, 7 errors; the sample over-represents rare visit types, so the shares describe these 30 visits only.
+
+**Method.** For each visit the ship's points (`silver_ais_zoned`) and the zones (`dim_zone`) were read with SELECT statements, and a map plus a speed/zone timeline was drawn (`figures/manual_check/<visit_id>.png`). Automatic checks (code in `analysis/09_manual_check_review.py`): share of the waiting interval slow (<= 1 kn) in an anchorage zone and of the berth interval slow in a port zone; hours slow outside all zones in the 12 h before arrival; largest silence inside the visit; distance in time to the previous and next visit of the same vessel (< 6 h = major, < 24 h = minor); nearest point to arrival_ts.
+**Verdicts.** `error` = reconstruction clearly wrong or not a real call (e.g. a ship stationary outside the zones for hours while wait_hours = 0; a harbour craft); `roughly_correct` = times consistent with the track but with a limitation (silence, transit counted as waiting, ambiguous neighbouring visit); `correct` = times consistent with the track, no issue.
+The 10 most doubtful visits (all initial errors and the least certain others) were checked a second time with the facts recomputed from the points (`analysis/11_second_review_facts.py`) and explicit thresholds: `error` = length < 50 m, or less than 60% of `wait_hours` slow in an anchor zone, or >= 6 h stationary outside every zone in the 12 h before arrival; `roughly_correct` = 60-90% of the wait slow in an anchor zone, 2-6 h stationary outside the zones, a neighbouring visit < 6 h away, or length missing. The final verdict uses the second look where it exists.
+
+**Sample.** 30 visits from `tables/manual_check_sample.csv` (stratified random sample of 45, 15 per port, fixed seed; is_partial excluded). Because the first 30 rows of that file contain only HOU and LA_LB, 10 per port were taken from the 45 by cycling over the strata (anchored / not x has_gaps / no gaps) and then by earliest arrival, so rare strata are over-represented (12 of 30 visits anchored).
+**This is not a random sample of all visits: percentages describe these 30 visits only and are not an error rate of the table.**
+
+### Result
+
+| basis                                       |   n |   correct |   roughly_correct |   error |   pct_correct |   pct_error |
+|:--------------------------------------------|----:|----------:|------------------:|--------:|--------------:|------------:|
+| initial verdict (all visits)                |  30 |        13 |                11 |       6 |          43.3 |        20   |
+| initial verdict (visits with a second look) |  10 |         1 |                 3 |       6 |          10   |        60   |
+| second look (stricter rule)                 |  10 |         0 |                 3 |       7 |           0   |        70   |
+| final verdict (second look where available) |  30 |        12 |                11 |       7 |          40   |        23.3 |
+
+Final verdict by port (30 visits):
+
+| scope   |   n |   correct |   roughly_correct |   error |   pct_correct |   pct_error |
+|:--------|----:|----------:|------------------:|--------:|--------------:|------------:|
+| ALL     |  30 |        12 |                11 |       7 |            40 |        23.3 |
+| LA_LB   |  10 |         6 |                 4 |       0 |            60 |         0   |
+| HOU     |  10 |         3 |                 6 |       1 |            30 |        10   |
+| NYNJ    |  10 |         3 |                 1 |       6 |            30 |        60   |
+
+Files: `tables/manual_check_results.csv` (one row per visit), `tables/manual_check_summary.csv`, `tables/errors_for_role_B.csv` (list for Role B).
+
+### Main problems found (visits per type, final verdict)
+
+| issue type                                    |   error |   roughly_correct |
+|:----------------------------------------------|--------:|------------------:|
+| data_gap_inside_visit                         |       0 |                 2 |
+| long_stay_layup                               |       0 |                 1 |
+| missed_wait_outside_zones                     |       2 |                 2 |
+| neighbour_visit_regrouping                    |       0 |                 3 |
+| small_harbour_vessel                          |       3 |                 0 |
+| sparse_points_before_arrival                  |       0 |                 1 |
+| wait_includes_non_waiting_time_and_split_call |       1 |                 0 |
+| wait_includes_transit                         |       1 |                 2 |
+
+1. **Waiting outside the zones is not counted (NYNJ, also HOU).** In 4 sampled visits (NYNJ 3, HOU 1) the ship was stationary at sea, outside every zone, for about 3-8 h before berthing, while `wait_hours` is 0. The two largest cases are NYNJ visits with 7.6 and 7.8 h, 27-33 km from the nearest anchorage zone. This fits the low share of NYNJ visits that anchored (9.7% / 9.5% in 2021 / 2024) and Role B's note that part of the LA queue in 2021 was outside the zones; it suggests waits are **under-estimated** where the waiting place is not in `dim_zone`. The reason the ships stopped (waiting for a berth, a pilot or weather) is not visible in the data. Not quantified for the whole table (it would need all points).
+2. **Small harbour craft produce fake visits.** Three NYNJ visits are by 25-29 m vessels typed Tanker. In the whole table 1,377 visits (4.9% in LA_LB, 3.1% in HOU, 5.4% in NYNJ) are by vessels shorter than 50 m; excluding them changes the NYNJ median wait of anchored visits from 14.0 to 15.0 h (2021) and from 14.8 to 17.0 h (2024) (`tables/q1_small_vessel_sensitivity.csv`).
+3. **`wait_hours` includes the transit from the anchorage to the berth.** In the 12 sampled visits that anchored, the time slow in the anchorage is on average 94% of `wait_hours`; in the sampled HOU visits the difference is 1.8-6.5 h per visit. Negligible for waits of days, but large for short waits (e.g. 8.3 h reported vs 4.0 h slow at anchor).
+4. **Berth, anchor, berth sequences (possible split calls).** Several visits start with an anchor stop less than 6 h after a berth stop of the same ship (rule: anchor after berth = new visit), and one visit is followed by an anchor stop 5.8 h after leaving its berth. Whether these are one call or two is not decidable from the points.
+5. **Other:** silences inside long waits (has_gaps) did not change the times in the sampled visits; one visit is a 24-day stay at a berth (lay-up/repair type, outlier for berth_hours).
+
+### Limitations of the check
+
+- 30 visits, not a random sample of the table (rare strata over-represented), so no error rate for the table can be derived; per-port groups have only 10 visits and the second look covers 10.
+- The verdict thresholds (60%, 90%, 2 h, 6 h, 50 m, 6 h neighbour gap) are conservative choices and were not validated.
+- The check uses the same zones and speed threshold as the visit algorithm, so it can show inconsistencies and missed waits but cannot validate waiting time against official records (there are none).
+- Only the track inside the visit window plus 12 h before and after was examined.
+<!-- END manual_check_ai -->

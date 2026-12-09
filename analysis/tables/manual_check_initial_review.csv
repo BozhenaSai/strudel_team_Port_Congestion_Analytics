@@ -1,0 +1,31 @@
+visit_id,verdict,issue_type,note
+HOU-338619000-202101011739,correct,,"Track matches: slow in Freeport anchorage 21.9 h, then transit and berth ~73 h; arrival/berth/departure times fit the speed profile."
+HOU-371732000-202102040551,roughly_correct,neighbour_visit_regrouping,"Times fit the track (10 d at Galveston anchorage, then berth). But the ship was at a berth only 1.9 h before arrival_ts, so the 241 h 'wait' follows a previous berth stop (waiting for orders / next berth?) and may belong to one longer call; rule 'anchor after berth = new visit'."
+HOU-219153000-202104030827,roughly_correct,wait_includes_transit,"Only ~4.5 h slow in the anchorage, then ~4 h at 8-13 kn up the channel before berthing; wait_hours 8.3 h therefore includes about 4 h of transit (over-estimate of the real wait by roughly 80%)."
+HOU-372905000-202104280932,roughly_correct,wait_includes_transit,~29 h slow at anchor followed by ~4 h of transit to the berth; wait_hours 33.2 h includes the transit (about 12%). Times otherwise fit.
+HOU-257514000-202106070522,roughly_correct,neighbour_visit_regrouping,Previous visit ended at a berth only 4.2 h before arrival; ship then waited 82 h at the Galveston anchorage and went to another berth (~3 h transit counted as wait). Times fit the track; unclear whether it is one call or two.
+HOU-636016649-202106240959,correct,,"Straight to the Freeport berth: no anchoring, berth 17 h, speed profile fits."
+HOU-538005955-202107132320,roughly_correct,wait_includes_transit,~17 h slow at anchor then ~1.7 h transit to the berth; wait 20.1 h includes the transit (about 9%). Times fit.
+HOU-354617000-202110030535,correct,,"This visit fits the track (berth 23.8 h, 90 m cargo ship). Automatic check flagged a next visit only 5.8 h after departure: the ship moved to a Galveston anchorage after leaving the berth, so the next visit starts with an anchor stop (by the rule 'anchor after berth = new visit')."
+HOU-563133700-202112061350,correct,,"Straight to berth, berth 28 h; ship then anchors at Galveston (not a visit unless it berths again). Fits."
+HOU-259645000-202403052302,roughly_correct,missed_wait_outside_zones,3 h of slow points (0.2-1 kn) at sea outside all zones (28.9 N) before the ship came in and berthed; wait recorded 0 h. Small (74 m cargo ship).
+LA_LB-636018807-202102130241,roughly_correct,data_gap_inside_visit,11-day wait at anchorage F during the 2021 queue fits the track; 3.8 h silence inside the wait (has_gaps).
+LA_LB-356581000-202105251149,roughly_correct,sparse_points_before_arrival,"Berth 72 h fits; very few points before arrival (long straight segments), previous visit of the same ship 14.6 h earlier, so arrival_ts cannot be checked precisely."
+LA_LB-249510000-202106101443,correct,,230 h at anchorage G then berth 33 h: matches the speed profile.
+LA_LB-538008553-202106301548,roughly_correct,long_stay_layup,"Times fit the track but the ship stays 24 days at one berth (587 h): lay-up/repair, not a normal cargo call; has a 5 h silence. Would be capped by the p99 winsorizing of berth_hours."
+LA_LB-228342900-202112182311,correct,,"Straight to berth, 52 h; fits."
+LA_LB-229779000-202401021046,correct,,"Straight to berth, 113 h for a 366 m ship; fits the track."
+LA_LB-431323000-202401051355,correct,,"Straight to berth, 12 h; fits."
+LA_LB-563087300-202409150120,correct,,"Straight to berth, 28 h; ship then anchors (no new visit). Fits."
+LA_LB-563153700-202410081410,correct,,"11 h slow at anchorage G, ~1 h shift to the berth, 70 h at berth; fits (automatic 'roughly' came from approach points at the start of the interval)."
+LA_LB-538007896-202410170325,roughly_correct,data_gap_inside_visit,142 h wait fits the anchorage track; 7 h silence and a short transit inside the anchorage (2 anchor stops merged into one wait).
+NYNJ-249329000-202101130501,error,wait_includes_non_waiting_time,"Reported wait 25.0 h but only about 6 h slow in anchorages: the ship left a berth 1.8 h before arrival, anchored, sailed out to sea (slow outside zones near -73.7), returned, then berthed. The 'wait' contains a trip and a berth shift; 4 h silence."
+NYNJ-368013820-202105212206,error,small_harbour_vessel,Length 29 m 'Tanker': tracks flicker between port zones and an upper-bay anchorage within hours (previous visit 2.1 h earlier); not a port call of a cargo/tanker ship. Wait 3.1 h is meaningless.
+NYNJ-477948800-202106060614,correct,,"Straight to berth, 79.5 h; fits."
+NYNJ-367065790-202107031417,error,small_harbour_vessel,Length 26 m 'Tanker' (harbour craft): 7 h at port zones with moves in between; times fit the points but it is not a real cargo/tanker call.
+NYNJ-353117000-202107141510,correct,,"Straight to berth, 36 h; fits."
+NYNJ-538006893-202108011353,roughly_correct,missed_wait_outside_zones,About 3 h slow at sea outside all zones before berthing (recorded wait 0 h); berth 44 h fits. Length missing.
+NYNJ-477213800-202110062210,error,missed_wait_outside_zones,"Ship was stationary at sea outside every zone (about 40.51 N, -73.63) for about 8 h and then went to the berth: recorded wait 0 h. The offshore waiting place is not in dim_zone."
+NYNJ-367393330-202111071315,error,small_harbour_vessel,"Length 25 m 'Tanker': 6.6 h with moves inside port zones; previous and next visits 15 h and 19 h away. Harbour craft, not a real call."
+NYNJ-373582000-202401081057,correct,,"Straight to berth, 19.6 h; fits."
+NYNJ-219490000-202403171200,error,missed_wait_outside_zones,"Ship stationary at sea outside all zones (about 40.52 N, -73.68) for about 8 h before berthing; recorded wait 0 h. Afterwards it anchors again. Waiting place not in dim_zone."
