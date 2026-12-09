@@ -1,0 +1,2154 @@
+{
+  "datasets": [
+    {
+      "name": "ds_visits",
+      "displayName": "visits",
+      "queryLines": [
+        "SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,\n",
+        "       month(arrival_date) AS month, CASE WHEN length IS NULL THEN 'unknown' WHEN length < 150 THEN '1: < 150 m' WHEN length < 250 THEN '2: 150-250 m' WHEN length < 300 THEN '3: 250-300 m' ELSE '4: >= 300 m' END AS length_class,\n",
+        "       wait_hours, berth_hours,\n",
+        "       CASE WHEN anchorage_zone_id IS NOT NULL THEN 100.0 ELSE 0.0 END AS anchored_pct\n",
+        "FROM ships.gold.fct_port_visit WHERE NOT is_partial\n"
+      ]
+    },
+    {
+      "name": "ds_anchored",
+      "displayName": "anchored",
+      "queryLines": [
+        "SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,\n",
+        "       month(arrival_date) AS month, CASE WHEN length IS NULL THEN 'unknown' WHEN length < 150 THEN '1: < 150 m' WHEN length < 250 THEN '2: 150-250 m' WHEN length < 300 THEN '3: 250-300 m' ELSE '4: >= 300 m' END AS length_class,\n",
+        "       wait_hours, CASE WHEN wait_hours > 24 THEN 100.0 ELSE 0.0 END AS gt24_pct\n",
+        "FROM ships.gold.fct_port_visit WHERE NOT is_partial AND anchorage_zone_id IS NOT NULL\n"
+      ]
+    },
+    {
+      "name": "ds_map_LA_LB",
+      "displayName": "map_LA_LB",
+      "queryLines": [
+        "SELECT z.zone_name, z.centroid_lat AS lat, z.centroid_lon AS lon, v.vessel_type,\n",
+        "       CAST(year(v.arrival_date) AS STRING) AS year, v.wait_hours\n",
+        "FROM ships.gold.fct_port_visit v JOIN ships.gold.dim_zone z ON z.zone_id = v.anchorage_zone_id\n",
+        "WHERE NOT v.is_partial AND v.port_area = 'LA_LB'\n"
+      ]
+    },
+    {
+      "name": "ds_daily_LA_LB",
+      "displayName": "daily_LA_LB",
+      "queryLines": [
+        "SELECT vessel_type, CAST(year(d) AS STRING) AS year, floor((dayofyear(d) - 1) / 7) + 1 AS week,\n",
+        "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
+        "                       ELSE 7 END AS ships_per_day\n",
+        "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
+        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'LA_LB')\n",
+        "WHERE year(d) IN (2021, 2024)\n",
+        "GROUP BY vessel_type, d\n"
+      ]
+    },
+    {
+      "name": "ds_map_HOU",
+      "displayName": "map_HOU",
+      "queryLines": [
+        "SELECT z.zone_name, z.centroid_lat AS lat, z.centroid_lon AS lon, v.vessel_type,\n",
+        "       CAST(year(v.arrival_date) AS STRING) AS year, v.wait_hours\n",
+        "FROM ships.gold.fct_port_visit v JOIN ships.gold.dim_zone z ON z.zone_id = v.anchorage_zone_id\n",
+        "WHERE NOT v.is_partial AND v.port_area = 'HOU'\n"
+      ]
+    },
+    {
+      "name": "ds_daily_HOU",
+      "displayName": "daily_HOU",
+      "queryLines": [
+        "SELECT vessel_type, CAST(year(d) AS STRING) AS year, floor((dayofyear(d) - 1) / 7) + 1 AS week,\n",
+        "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
+        "                       ELSE 7 END AS ships_per_day\n",
+        "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
+        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'HOU')\n",
+        "WHERE year(d) IN (2021, 2024)\n",
+        "GROUP BY vessel_type, d\n"
+      ]
+    },
+    {
+      "name": "ds_map_NYNJ",
+      "displayName": "map_NYNJ",
+      "queryLines": [
+        "SELECT z.zone_name, z.centroid_lat AS lat, z.centroid_lon AS lon, v.vessel_type,\n",
+        "       CAST(year(v.arrival_date) AS STRING) AS year, v.wait_hours\n",
+        "FROM ships.gold.fct_port_visit v JOIN ships.gold.dim_zone z ON z.zone_id = v.anchorage_zone_id\n",
+        "WHERE NOT v.is_partial AND v.port_area = 'NYNJ'\n"
+      ]
+    },
+    {
+      "name": "ds_daily_NYNJ",
+      "displayName": "daily_NYNJ",
+      "queryLines": [
+        "SELECT vessel_type, CAST(year(d) AS STRING) AS year, floor((dayofyear(d) - 1) / 7) + 1 AS week,\n",
+        "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
+        "                       ELSE 7 END AS ships_per_day\n",
+        "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
+        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'NYNJ')\n",
+        "WHERE year(d) IN (2021, 2024)\n",
+        "GROUP BY vessel_type, d\n"
+      ]
+    },
+    {
+      "name": "ds_pred",
+      "displayName": "pred",
+      "queryLines": [
+        "SELECT f.visit_id, f.port_area, f.vessel_type, CAST(f.year AS STRING) AS year,\n",
+        "       f.wait_hours AS actual_wait_h, p.pred_wait_hours AS predicted_wait_h,\n",
+        "       p.baseline_wait_hours AS baseline_wait_h, p.pred_gt24h_prob, p.model_version\n",
+        "FROM ships.gold.pred_visit p JOIN ships.gold.features_visit f USING (visit_id)\n",
+        "WHERE p.split = 'test'\n"
+      ]
+    },
+    {
+      "name": "ds_pred_long",
+      "displayName": "pred_long",
+      "queryLines": [
+        "SELECT f.port_area, f.vessel_type, CAST(f.year AS STRING) AS year, m.model, m.abs_error_h\n",
+        "FROM ships.gold.pred_visit p JOIN ships.gold.features_visit f USING (visit_id)\n",
+        "LATERAL VIEW inline(array(\n",
+        "    named_struct('model', 'GBT', 'abs_error_h', abs(p.pred_wait_hours - f.wait_hours)),\n",
+        "    named_struct('model', 'baseline', 'abs_error_h', abs(p.baseline_wait_hours - f.wait_hours)))) m\n",
+        "WHERE p.split = 'test'\n"
+      ]
+    },
+    {
+      "name": "ds_metrics_err",
+      "displayName": "metrics_err",
+      "queryLines": [
+        "SELECT CASE model WHEN 'gbt' THEN 'GBT' ELSE model END AS model, CASE metric WHEN 'mae' THEN 'MAE' WHEN 'rmse' THEN 'RMSE' WHEN 'auc' THEN 'AUC' WHEN 'precision_gt24' THEN 'precision' ELSE 'recall' END AS metric, round(value, 1) AS value\n",
+        "FROM ships.gold.model_metrics\n",
+        "WHERE scope = 'test_all' AND metric IN ('mae', 'rmse')\n",
+        "  AND model_version = (SELECT max_by(model_version, computed_at) FROM ships.gold.model_metrics)\n"
+      ]
+    },
+    {
+      "name": "ds_metrics_cls",
+      "displayName": "metrics_cls",
+      "queryLines": [
+        "SELECT CASE model WHEN 'gbt' THEN 'GBT' ELSE model END AS model, CASE metric WHEN 'mae' THEN 'MAE' WHEN 'rmse' THEN 'RMSE' WHEN 'auc' THEN 'AUC' WHEN 'precision_gt24' THEN 'precision' ELSE 'recall' END AS metric, round(value, 3) AS value\n",
+        "FROM ships.gold.model_metrics\n",
+        "WHERE scope = 'test_all' AND metric IN ('auc', 'precision_gt24', 'recall_gt24')\n",
+        "  AND model_version = (SELECT max_by(model_version, computed_at) FROM ships.gold.model_metrics)\n"
+      ]
+    },
+    {
+      "name": "ds_importance",
+      "displayName": "importance",
+      "queryLines": [
+        "SELECT CASE task WHEN 'regression' THEN 'wait, hours' ELSE 'wait > 24 h' END AS task,\n",
+        "       CASE feature WHEN 'anchorage_zone_id' THEN 'anchorage' WHEN 'length' THEN 'ship length' WHEN 'width' THEN 'ship width' WHEN 'draft_before' THEN 'draft on arrival' WHEN 'draft_missing' THEN 'draft unknown' WHEN 'vessel_type' THEN 'vessel type' WHEN 'port_area' THEN 'port' WHEN 'arrival_hour_local' THEN 'hour of arrival' WHEN 'arrival_dow_local' THEN 'weekday' WHEN 'arrival_month' THEN 'month' WHEN 'is_weekend_num' THEN 'weekend' WHEN 'ships_waiting_port' THEN 'ships waiting in port' WHEN 'ships_waiting_same_type' THEN 'ships of same type waiting' WHEN 'ships_waiting_same_anchorage' THEN 'ships waiting at same anchorage' WHEN 'arrivals_7d' THEN 'arrivals, last 7 days' WHEN 'berthed_7d' THEN 'berthed, last 7 days' WHEN 'avg_wait_7d' THEN 'avg wait, last 7 days' WHEN 'median_wait_7d' THEN 'median wait, last 7 days' WHEN 'avg_wait_7d_same_type' THEN 'avg wait same type, last 7 days' ELSE feature END AS feature, round(importance, 3) AS importance\n",
+        "FROM ships.gold.model_feature_importance\n"
+      ]
+    },
+    {
+      "name": "ds_pred_buckets",
+      "displayName": "pred_buckets",
+      "queryLines": [
+        "SELECT f.port_area, f.vessel_type, CAST(f.year AS STRING) AS year,\n",
+        "       CASE WHEN f.wait_hours < 12 THEN '1: < 12 h' WHEN f.wait_hours < 24 THEN '2: 12-24 h'\n",
+        "            WHEN f.wait_hours < 48 THEN '3: 1-2 days' WHEN f.wait_hours < 96 THEN '4: 2-4 days'\n",
+        "            ELSE '5: > 4 days' END AS actual_bucket,\n",
+        "       s.series, s.hours\n",
+        "FROM ships.gold.pred_visit p JOIN ships.gold.features_visit f USING (visit_id)\n",
+        "LATERAL VIEW inline(array(\n",
+        "    named_struct('series', '1 actual', 'hours', f.wait_hours),\n",
+        "    named_struct('series', '2 GBT', 'hours', p.pred_wait_hours),\n",
+        "    named_struct('series', '3 baseline', 'hours', p.baseline_wait_hours))) s\n",
+        "WHERE p.split = 'test'\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Where ships wait",
+      "layout": [
+        {
+          "widget": {
+            "name": "text_01",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Where ships wait\n",
+                "\n",
+                "Port visits of cargo ships and tankers rebuilt from AIS positions in Los Angeles / Long Beach (LA_LB), Houston (HOU) and New York / New Jersey (NYNJ), 2021 and 2024. A **wait** is the time from stopping at an anchorage to reaching a berth. Use **Global filters** (top left) for port, vessel type and year.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_02",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "visits",
+                      "expression": "COUNT(`visit_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "visits",
+                  "displayName": "Port visits",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Port visits"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_03",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "anchored",
+                      "expression": "AVG(`anchored_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "anchored",
+                  "displayName": "% that waited at anchor",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% that waited at anchor"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_04",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "median_wait",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "median_wait",
+                  "displayName": "Median wait at anchor, h",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Median wait at anchor, h"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_05",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "gt24",
+                      "expression": "AVG(`gt24_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "gt24",
+                  "displayName": "% of anchored ships waiting > 24 h",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% of anchored ships waiting > 24 h"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "text_06",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Reading the numbers.** Ships that go straight to a berth have no wait and are not in the anchor figures. All times are estimated from GPS position and speed.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "symbol-map_07",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_map_LA_LB",
+                  "fields": [
+                    {
+                      "name": "lat",
+                      "expression": "`lat`"
+                    },
+                    {
+                      "name": "lon",
+                      "expression": "`lon`"
+                    },
+                    {
+                      "name": "zone_name",
+                      "expression": "`zone_name`"
+                    },
+                    {
+                      "name": "count(wait_hours)",
+                      "expression": "COUNT(`wait_hours`)"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "lat",
+                    "displayName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "lon",
+                    "displayName": "longitude"
+                  }
+                },
+                "size": {
+                  "fieldName": "count(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "anchored visits"
+                },
+                "color": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait, h"
+                },
+                "extra": [
+                  {
+                    "fieldName": "zone_name",
+                    "displayName": "anchorage"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Los Angeles / Long Beach: where ships wait",
+                "showDescription": true,
+                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 2,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "symbol-map_08",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_map_HOU",
+                  "fields": [
+                    {
+                      "name": "lat",
+                      "expression": "`lat`"
+                    },
+                    {
+                      "name": "lon",
+                      "expression": "`lon`"
+                    },
+                    {
+                      "name": "zone_name",
+                      "expression": "`zone_name`"
+                    },
+                    {
+                      "name": "count(wait_hours)",
+                      "expression": "COUNT(`wait_hours`)"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "lat",
+                    "displayName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "lon",
+                    "displayName": "longitude"
+                  }
+                },
+                "size": {
+                  "fieldName": "count(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "anchored visits"
+                },
+                "color": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait, h"
+                },
+                "extra": [
+                  {
+                    "fieldName": "zone_name",
+                    "displayName": "anchorage"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Houston / Galveston: where ships wait",
+                "showDescription": true,
+                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 4,
+            "width": 2,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "symbol-map_09",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_map_NYNJ",
+                  "fields": [
+                    {
+                      "name": "lat",
+                      "expression": "`lat`"
+                    },
+                    {
+                      "name": "lon",
+                      "expression": "`lon`"
+                    },
+                    {
+                      "name": "zone_name",
+                      "expression": "`zone_name`"
+                    },
+                    {
+                      "name": "count(wait_hours)",
+                      "expression": "COUNT(`wait_hours`)"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "lat",
+                    "displayName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "lon",
+                    "displayName": "longitude"
+                  }
+                },
+                "size": {
+                  "fieldName": "count(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "anchored visits"
+                },
+                "color": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait, h"
+                },
+                "extra": [
+                  {
+                    "fieldName": "zone_name",
+                    "displayName": "anchorage"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "New York / New Jersey: where ships wait",
+                "showDescription": true,
+                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 2,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_10",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "port_area",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "port"
+                },
+                "y": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait at anchor, h"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "2021 vs 2024: median wait at anchor, h"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_11",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "avg(gt24_pct)",
+                      "expression": "AVG(`gt24_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "port_area",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "port"
+                },
+                "y": {
+                  "fieldName": "avg(gt24_pct)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% waiting > 24 h"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "2021 vs 2024: share of anchored ships waiting > 24 h, %"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 10,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "line_12",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily_LA_LB",
+                  "fields": [
+                    {
+                      "name": "week",
+                      "expression": "`week`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "sum(ships_per_day)",
+                      "expression": "SUM(`ships_per_day`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "week",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "week of the year"
+                },
+                "y": {
+                  "fieldName": "sum(ships_per_day)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "ships at anchor per day"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Los Angeles / Long Beach: ships at anchor per day",
+                "showDescription": true,
+                "description": "Weekly average. From mid-November 2021 ships were held far offshore under the new queueing system, so they drop out of the anchorages."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "line_13",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily_HOU",
+                  "fields": [
+                    {
+                      "name": "week",
+                      "expression": "`week`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "sum(ships_per_day)",
+                      "expression": "SUM(`ships_per_day`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "week",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "week of the year"
+                },
+                "y": {
+                  "fieldName": "sum(ships_per_day)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "ships at anchor per day"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Houston / Galveston: ships at anchor per day",
+                "showDescription": true,
+                "description": "Weekly average. Sudden dips are gaps in the NOAA feed, not empty anchorages."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 15,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "line_14",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily_NYNJ",
+                  "fields": [
+                    {
+                      "name": "week",
+                      "expression": "`week`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "sum(ships_per_day)",
+                      "expression": "SUM(`ships_per_day`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "week",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "week of the year"
+                },
+                "y": {
+                  "fieldName": "sum(ships_per_day)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "ships at anchor per day"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "New York / New Jersey: ships at anchor per day",
+                "showDescription": true,
+                "description": "Weekly average. New York has almost no anchorage queue."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 15,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "line_15",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "month"
+                },
+                "y": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait, h"
+                },
+                "color": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Seasonality: median wait at anchor by month"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_16",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "length_class",
+                      "expression": "`length_class`"
+                    },
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    },
+                    {
+                      "name": "median(wait_hours)",
+                      "expression": "MEDIAN(`wait_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "length_class",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "ship length"
+                },
+                "y": {
+                  "fieldName": "median(wait_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median wait, h"
+                },
+                "color": {
+                  "fieldName": "vessel_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "type"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Wait by vessel type and size",
+                "showDescription": true,
+                "description": "AIS can't tell container ships from bulk carriers: both are Cargo."
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 20,
+            "width": 3,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "prediction",
+      "displayName": "Prediction",
+      "layout": [
+        {
+          "widget": {
+            "name": "text_17",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Predicting the wait on arrival\n",
+                "\n",
+                "When a ship stops at anchor, the model predicts how many hours it will wait and the chance that the wait goes over 24 h. It is trained on January–September and tested on **October–December** of 2021 and 2024, months it has never seen. The **baseline** is simply the median wait for the same port and vessel type.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_18",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_metrics_err",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "model",
+                      "expression": "`model`"
+                    },
+                    {
+                      "name": "sum(value)",
+                      "expression": "SUM(`value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "metric",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "metric"
+                },
+                "y": {
+                  "fieldName": "sum(value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "hours"
+                },
+                "color": {
+                  "fieldName": "model",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "model"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Wait in hours: error, model vs baseline",
+                "showDescription": true,
+                "description": "MAE and RMSE on the test months, in hours. Lower is better."
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_19",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_metrics_cls",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "model",
+                      "expression": "`model`"
+                    },
+                    {
+                      "name": "sum(value)",
+                      "expression": "SUM(`value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "metric",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "metric"
+                },
+                "y": {
+                  "fieldName": "sum(value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "score"
+                },
+                "color": {
+                  "fieldName": "model",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "model"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Wait over 24 h: model vs baseline",
+                "showDescription": true,
+                "description": "AUC, precision and recall for \"waits more than 24 h\" on the test months. Higher is better."
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_20",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pred_long",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    },
+                    {
+                      "name": "model",
+                      "expression": "`model`"
+                    },
+                    {
+                      "name": "avg(abs_error_h)",
+                      "expression": "AVG(`abs_error_h`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "port_area",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "port"
+                },
+                "y": {
+                  "fieldName": "avg(abs_error_h)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "mean absolute error, h"
+                },
+                "color": {
+                  "fieldName": "model",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "model"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Error by port, h",
+                "showDescription": true,
+                "description": "Mean absolute error on the test months. Lower is better."
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_21",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pred_buckets",
+                  "fields": [
+                    {
+                      "name": "actual_bucket",
+                      "expression": "`actual_bucket`"
+                    },
+                    {
+                      "name": "series",
+                      "expression": "`series`"
+                    },
+                    {
+                      "name": "median(hours)",
+                      "expression": "MEDIAN(`hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "actual_bucket",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "actual wait"
+                },
+                "y": {
+                  "fieldName": "median(hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "median, h"
+                },
+                "color": {
+                  "fieldName": "series",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Short and long waits: what the model predicts",
+                "showDescription": true,
+                "description": "Test visits grouped by their actual wait. The model moves in the right direction, but it keeps predicting 1-2 days: it can't foresee very short or very long waits."
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "scatter_22",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pred",
+                  "fields": [
+                    {
+                      "name": "actual_wait_h",
+                      "expression": "`actual_wait_h`"
+                    },
+                    {
+                      "name": "predicted_wait_h",
+                      "expression": "`predicted_wait_h`"
+                    },
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "actual_wait_h",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "actual wait, h"
+                },
+                "y": {
+                  "fieldName": "predicted_wait_h",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "predicted wait, h"
+                },
+                "color": {
+                  "fieldName": "port_area",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "port"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Predicted vs actual wait, one point per test visit",
+                "showDescription": true,
+                "description": "A perfect model would put every point on the diagonal."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 7,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_23",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_importance",
+                  "fields": [
+                    {
+                      "name": "feature",
+                      "expression": "`feature`"
+                    },
+                    {
+                      "name": "task",
+                      "expression": "`task`"
+                    },
+                    {
+                      "name": "sum(importance)",
+                      "expression": "SUM(`importance`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "feature",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  },
+                  "displayName": "feature"
+                },
+                "y": {
+                  "fieldName": "sum(importance)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "importance"
+                },
+                "color": {
+                  "fieldName": "task",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "model"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "What the models rely on (GBT feature importance)"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "text_24",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**What the model can and can't do.** It beats the baseline, mostly in LA_LB, but the error is still large: the wait depends on berth schedules and cargo, which AIS doesn't show. Use it as an early estimate, not as a schedule.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 6,
+            "height": 1
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "filters",
+      "displayName": "Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_25",
+            "queries": [
+              {
+                "name": "f_ds_visits_port_area",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_anchored_port_area",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_port_area",
+                "query": {
+                  "datasetName": "ds_pred",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_long_port_area",
+                "query": {
+                  "datasetName": "ds_pred_long",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_buckets_port_area",
+                "query": {
+                  "datasetName": "ds_pred_buckets",
+                  "fields": [
+                    {
+                      "name": "port_area",
+                      "expression": "`port_area`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "port_area",
+                    "displayName": "Port",
+                    "queryName": "f_ds_visits_port_area"
+                  },
+                  {
+                    "fieldName": "port_area",
+                    "displayName": "Port",
+                    "queryName": "f_ds_anchored_port_area"
+                  },
+                  {
+                    "fieldName": "port_area",
+                    "displayName": "Port",
+                    "queryName": "f_ds_pred_port_area"
+                  },
+                  {
+                    "fieldName": "port_area",
+                    "displayName": "Port",
+                    "queryName": "f_ds_pred_long_port_area"
+                  },
+                  {
+                    "fieldName": "port_area",
+                    "displayName": "Port",
+                    "queryName": "f_ds_pred_buckets_port_area"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Port"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_26",
+            "queries": [
+              {
+                "name": "f_ds_visits_vessel_type",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_anchored_vessel_type",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_LA_LB_vessel_type",
+                "query": {
+                  "datasetName": "ds_map_LA_LB",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_LA_LB_vessel_type",
+                "query": {
+                  "datasetName": "ds_daily_LA_LB",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_HOU_vessel_type",
+                "query": {
+                  "datasetName": "ds_map_HOU",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_HOU_vessel_type",
+                "query": {
+                  "datasetName": "ds_daily_HOU",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_NYNJ_vessel_type",
+                "query": {
+                  "datasetName": "ds_map_NYNJ",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_NYNJ_vessel_type",
+                "query": {
+                  "datasetName": "ds_daily_NYNJ",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_vessel_type",
+                "query": {
+                  "datasetName": "ds_pred",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_long_vessel_type",
+                "query": {
+                  "datasetName": "ds_pred_long",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_buckets_vessel_type",
+                "query": {
+                  "datasetName": "ds_pred_buckets",
+                  "fields": [
+                    {
+                      "name": "vessel_type",
+                      "expression": "`vessel_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_visits_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_anchored_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_map_LA_LB_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_daily_LA_LB_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_map_HOU_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_daily_HOU_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_map_NYNJ_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_daily_NYNJ_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_pred_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_pred_long_vessel_type"
+                  },
+                  {
+                    "fieldName": "vessel_type",
+                    "displayName": "Vessel type",
+                    "queryName": "f_ds_pred_buckets_vessel_type"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Vessel type"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_27",
+            "queries": [
+              {
+                "name": "f_ds_visits_year",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_anchored_year",
+                "query": {
+                  "datasetName": "ds_anchored",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_LA_LB_year",
+                "query": {
+                  "datasetName": "ds_map_LA_LB",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_LA_LB_year",
+                "query": {
+                  "datasetName": "ds_daily_LA_LB",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_HOU_year",
+                "query": {
+                  "datasetName": "ds_map_HOU",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_HOU_year",
+                "query": {
+                  "datasetName": "ds_daily_HOU",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_map_NYNJ_year",
+                "query": {
+                  "datasetName": "ds_map_NYNJ",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_daily_NYNJ_year",
+                "query": {
+                  "datasetName": "ds_daily_NYNJ",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_year",
+                "query": {
+                  "datasetName": "ds_pred",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_long_year",
+                "query": {
+                  "datasetName": "ds_pred_long",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_ds_pred_buckets_year",
+                "query": {
+                  "datasetName": "ds_pred_buckets",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_visits_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_anchored_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_map_LA_LB_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_daily_LA_LB_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_map_HOU_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_daily_HOU_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_map_NYNJ_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_daily_NYNJ_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_pred_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_pred_long_year"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year",
+                    "queryName": "f_ds_pred_buckets_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Year"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 1
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
