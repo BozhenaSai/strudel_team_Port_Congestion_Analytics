@@ -13,3 +13,10 @@ pyogrio>=0.7
 # Local development and tests only
 pyspark>=3.5
 pytest>=8
+tabulate
+
+# Analysis (role C, analysis/): matplotlib, scipy, databricks-sql-connector (tabulate above renders the markdown tables)
+matplotlib>=3.8
+scipy>=1.11
+databricks-sql-connector>=3.0
+numpy>=1.26
