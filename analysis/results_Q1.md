@@ -186,10 +186,11 @@ Within-year summary, variant (a):
 
 ## Limits and honest caveats
 
-- Waiting time is **estimated from GPS** (first stop at an anchorage to first stop at berth). There are no official timestamps (pilot, berth, port-authority records) to validate against; the manual check of a visit sample is still to be done.
-- The shortest anchored wait in the data is 1.55 h: no waits between 0 and that value exist, so very short waits are presumably counted as 0 (presumably a minimum-duration rule in the visit algorithm; to confirm with Role B).
+- Waiting time is **estimated from GPS** (first stop at an anchorage to first stop at berth). There are no official timestamps (pilot, berth, port-authority records) to validate against; Reliability check: 30 sampled visits (10 per port) were reviewed on maps with automatic checks; 12 correct, 11 roughly correct, 7 errors; the sample over-represents rare visit types, so the shares describe these 30 visits only. It found waits outside the zones that are not counted, small harbour craft, transit counted as wait and possible split calls (section 'Reliability check of visits' in `results_Q2_Q3.md`).
+- The shortest anchored wait in the data is 1.55 h: no waits between 0 and that value exist, so very short waits are presumably counted as 0 (consistent with the minimum anchor stop of 60 minutes in visits/ALGORITHM.md).
 - **HOU** includes Texas City, Galveston and Freeport so it is not 'the Port of Houston' alone.
 - **Cargo includes container ships and bulk carriers** (AIS codes cannot separate them); no per-ship-class conclusion is possible in Q1.
+- Role B documents (visits/ALGORITHM.md, limitations) that in late 2021 Los Angeles moved its queue far offshore, outside the anchorage zones; those waits are not visible in the data, so **LA_LB waits in 2021 (and the 2021 queue) are probably underestimated**, which would make the 2021-2024 difference in LA_LB smaller than it really was. Not quantified here.
 - `draft_before` is missing for 10-12% of visits in 2021 but only 1-2% in 2024 (check before using draft in Q2/Q3).
 - `is_partial` visits are cut off at the data edge at **both** ends of each year (1 Jan and 31 Dec), not only in late Dec 2021 as the notes say; 529 visits are excluded.
 - The notes say berth time goes up to 53 days; in the export the longest non-partial berth stay is 78 days and the longest overall 121 days (a partial visit); 11 visits exceed 53 days. The longest wait is 41 days.

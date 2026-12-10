@@ -1,0 +1,17 @@
+scope,basis,n,correct,roughly_correct,error,pct_correct,pct_correct_or_roughly,pct_error
+ALL,initial verdict (all visits),30,13,11,6,43.3,80.0,20.0
+ALL,initial verdict (visits with a second look),10,1,3,6,10.0,40.0,60.0
+ALL,second look (stricter rule),10,0,3,7,0.0,30.0,70.0
+ALL,final verdict (second look where available),30,12,11,7,40.0,76.7,23.3
+LA_LB,initial verdict (all visits),10,6,4,0,60.0,100.0,0.0
+LA_LB,initial verdict (visits with a second look),0,0,0,0,,,
+LA_LB,second look (stricter rule),0,0,0,0,,,
+LA_LB,final verdict (second look where available),10,6,4,0,60.0,100.0,0.0
+HOU,initial verdict (all visits),10,4,6,0,40.0,100.0,0.0
+HOU,initial verdict (visits with a second look),3,1,2,0,33.3,100.0,0.0
+HOU,second look (stricter rule),3,0,2,1,0.0,66.7,33.3
+HOU,final verdict (second look where available),10,3,6,1,30.0,90.0,10.0
+NYNJ,initial verdict (all visits),10,3,1,6,30.0,40.0,60.0
+NYNJ,initial verdict (visits with a second look),7,0,1,6,0.0,14.3,85.7
+NYNJ,second look (stricter rule),7,0,1,6,0.0,14.3,85.7
+NYNJ,final verdict (second look where available),10,3,1,6,30.0,40.0,60.0

@@ -4,10 +4,7 @@ Team Shtrudel. Big Data final project (Track 1). We rebuild port visits of ships
 NOAA AIS positions in three U.S. port areas (Los Angeles / Long Beach, Houston, New York /
 New Jersey), measure how long ships wait at anchor, compare the 2021 congestion crisis
 with 2024, and predict the wait on arrival.
- 
-> This README currently describes the **ingestion layer (Bozhena Sai)**. The other team members add
-> their sections: `visits/` (Yustyna Hayevska), `analysis/` (Anna Kryvulia), `ml_dashboard/` (Oksana Dziuba).
- 
+
 ## Repository layout
  
 | Folder | Content | Owner |
@@ -16,8 +13,9 @@ with 2024, and predict the wait on arrival.
 | `zones/` | Hand-drawn port polygons (GeoJSON) and how to draw them | Bozhena Sai |
 | `jobs/` | Databricks Job definition (template) | Bozhena Sai |
 | `tests/` | Local tests (pytest) | Bozhena Sai |
-| `visits/` | Visit reconstruction and gold star schema | Yustyna Hayevska |
-| `analysis/` | EDA, 2021 vs 2024, manual check | Anna Kryvulia |
+| `visits/` | Visit reconstruction and gold star schema | Anna Kryvulia |
+| `analysis/` | Wait-time analysis, 2021 vs 2024, reliability check of visits, report, slides | Yustyna Hayevska |
+| `docs/` | Technical architecture (data flow, design decisions, how to run) | Role C |
 | `ml_dashboard/` | Features, Spark ML, AI/BI dashboard | Oksana Dziuba |
  
 ## Data flow (ingestion)
@@ -77,6 +75,51 @@ Rules and thresholds are in `ingestion/pipeline.py` (section 2) and `ingestion/c
   from `vessel_type_code`.
 - The NOAA download and the Databricks notebooks have not been run end to end yet: the logic is tested on
   synthetic files only (`tests/`).
+## Analysis
+
+`analysis/` answers three questions from `ships.gold.fct_port_visit` (35,332 visits, 2021 and 2024):
+**Q1** how long do ships wait at anchor and how does the queue behave; **Q2** what is waiting associated with
+(port, vessel type, length, month, weekday, hour); **Q3** is the same calendar period different in 2021 and 2024.
+Rules used everywhere: `is_partial` visits are excluded, the headline uses all visits, `max_gap_hours <= 6` is the
+robustness check, results are *associations*, not causes. Every table says whether it covers all visits or only
+anchored visits (`wait_hours > 0`).
+
+| Output | File |
+|---|---|
+| Report (2-5 pages, also as `.pdf` and `.docx`) | `analysis/Analysis_report.md` |
+| Detailed results with tables and limitations | `analysis/results_Q1.md`, `analysis/results_Q2_Q3.md` |
+| Slides for the presentation (5 slides with speaker notes) | `analysis/slides_role_C.pptx` |
+| Tables and figures | `analysis/tables/`, `analysis/figures/` |
+| List of problems found in visits, for the visit builder | `analysis/tables/errors_for_role_B.csv` |
+
+### Reproduce the analysis
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export DATABRICKS_HOST=...  DATABRICKS_HTTP_PATH=...  DATABRICKS_TOKEN=...   # only for steps 01 and 09
+cd analysis
+python 01_export_data.py            # SELECT-only export of fct_port_visit and dim_vessel to analysis/data/ (git-ignored)
+python 02_q1_wait_distribution.py   # Q1 tables and figures
+python 03_q1_queue_dynamics.py      # Q1 queue per day
+python 04_write_results_q1.py       # results_Q1.md
+python 05_q3_same_months.py         # Q3
+python 06_q2_associations.py        # Q2
+python 07_draft_berth.py            # draft and berth time (supplementary)
+python 08_manual_check_sample.py    # stratified sample of 45 visits (fixed seed)
+python 09_manual_check_review.py    # 30 visits: SELECT points and zones, maps, automatic checks (use --no-fetch with the cache)
+python 11_second_review_facts.py    # second look at the 10 most doubtful visits (facts from the cached points)
+python 10_manual_check_compile.py   # results, summary, errors for Role B, section in results_Q2_Q3.md
+python 12_make_slides.py             # analysis/slides_role_C.pptx (5 slides with speaker notes)
+```
+
+The token is read from the environment only and is never written to a file. All database access is `SELECT` only.
+The shared rules (filters, variants, statistics, colours) are in `analysis/common.py`.
+### Reliability check of visits
+
+**Reliability check:** 30 sampled visits (10 per port) were reviewed on maps with automatic checks; 12 correct, 11 roughly correct, 7 errors; the sample over-represents rare visit types, so the shares describe these 30 visits only.
+Findings (details in `analysis/results_Q2_Q3.md`, list for Role B in `analysis/tables/errors_for_role_B.csv`): waiting outside the anchorage zones is not counted, vessels shorter than 50 m create fake visits, `wait_hours` includes the transit from the anchorage to the berth, and some visits may be split calls.
+
 ## Data sources
  
 - NOAA / BOEM MarineCadastre, AIS Vessel Traffic: <https://hub.marinecadastre.gov/pages/vesseltraffic>,
