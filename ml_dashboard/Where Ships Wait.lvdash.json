@@ -7,18 +7,19 @@
         "SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,\n",
         "       month(arrival_date) AS month, CASE WHEN length IS NULL THEN 'unknown' WHEN length < 150 THEN '1: < 150 m' WHEN length < 250 THEN '2: 150-250 m' WHEN length < 300 THEN '3: 250-300 m' ELSE '4: >= 300 m' END AS length_class,\n",
         "       wait_hours, berth_hours,\n",
-        "       CASE WHEN anchorage_zone_id IS NOT NULL THEN 100.0 ELSE 0.0 END AS anchored_pct\n",
+        "       CASE WHEN wait_hours > 0 THEN 100.0 ELSE 0.0 END AS waited_pct,\n",
+        "       CASE WHEN waiting_area IN ('outside', 'both') THEN 100.0 ELSE 0.0 END AS at_sea_pct\n",
         "FROM ships.gold.fct_port_visit WHERE NOT is_partial\n"
       ]
     },
     {
-      "name": "ds_anchored",
-      "displayName": "anchored",
+      "name": "ds_waited",
+      "displayName": "waited",
       "queryLines": [
         "SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,\n",
         "       month(arrival_date) AS month, CASE WHEN length IS NULL THEN 'unknown' WHEN length < 150 THEN '1: < 150 m' WHEN length < 250 THEN '2: 150-250 m' WHEN length < 300 THEN '3: 250-300 m' ELSE '4: >= 300 m' END AS length_class,\n",
         "       wait_hours, CASE WHEN wait_hours > 24 THEN 100.0 ELSE 0.0 END AS gt24_pct\n",
-        "FROM ships.gold.fct_port_visit WHERE NOT is_partial AND anchorage_zone_id IS NOT NULL\n"
+        "FROM ships.gold.fct_port_visit WHERE NOT is_partial AND wait_hours > 0\n"
       ]
     },
     {
@@ -39,7 +40,7 @@
         "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
         "                       ELSE 7 END AS ships_per_day\n",
         "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
-        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'LA_LB')\n",
+        "      FROM ships.gold.fct_port_visit WHERE wait_hours > 0 AND port_area = 'LA_LB')\n",
         "WHERE year(d) IN (2021, 2024)\n",
         "GROUP BY vessel_type, d\n"
       ]
@@ -62,7 +63,7 @@
         "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
         "                       ELSE 7 END AS ships_per_day\n",
         "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
-        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'HOU')\n",
+        "      FROM ships.gold.fct_port_visit WHERE wait_hours > 0 AND port_area = 'HOU')\n",
         "WHERE year(d) IN (2021, 2024)\n",
         "GROUP BY vessel_type, d\n"
       ]
@@ -85,7 +86,7 @@
         "       count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364\n",
         "                       ELSE 7 END AS ships_per_day\n",
         "FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d\n",
-        "      FROM ships.gold.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = 'NYNJ')\n",
+        "      FROM ships.gold.fct_port_visit WHERE wait_hours > 0 AND port_area = 'NYNJ')\n",
         "WHERE year(d) IN (2021, 2024)\n",
         "GROUP BY vessel_type, d\n"
       ]
@@ -138,7 +139,7 @@
       "displayName": "importance",
       "queryLines": [
         "SELECT CASE task WHEN 'regression' THEN 'wait, hours' ELSE 'wait > 24 h' END AS task,\n",
-        "       CASE feature WHEN 'anchorage_zone_id' THEN 'anchorage' WHEN 'length' THEN 'ship length' WHEN 'width' THEN 'ship width' WHEN 'draft_before' THEN 'draft on arrival' WHEN 'draft_missing' THEN 'draft unknown' WHEN 'vessel_type' THEN 'vessel type' WHEN 'port_area' THEN 'port' WHEN 'arrival_hour_local' THEN 'hour of arrival' WHEN 'arrival_dow_local' THEN 'weekday' WHEN 'arrival_month' THEN 'month' WHEN 'is_weekend_num' THEN 'weekend' WHEN 'ships_waiting_port' THEN 'ships waiting in port' WHEN 'ships_waiting_same_type' THEN 'ships of same type waiting' WHEN 'ships_waiting_same_anchorage' THEN 'ships waiting at same anchorage' WHEN 'arrivals_7d' THEN 'arrivals, last 7 days' WHEN 'berthed_7d' THEN 'berthed, last 7 days' WHEN 'avg_wait_7d' THEN 'avg wait, last 7 days' WHEN 'median_wait_7d' THEN 'median wait, last 7 days' WHEN 'avg_wait_7d_same_type' THEN 'avg wait same type, last 7 days' ELSE feature END AS feature, round(importance, 3) AS importance\n",
+        "       CASE feature WHEN 'waiting_place' THEN 'where it waits' WHEN 'length' THEN 'ship length' WHEN 'width' THEN 'ship width' WHEN 'draft_before' THEN 'draft on arrival' WHEN 'draft_missing' THEN 'draft unknown' WHEN 'vessel_type' THEN 'vessel type' WHEN 'port_area' THEN 'port' WHEN 'arrival_hour_local' THEN 'hour of arrival' WHEN 'arrival_dow_local' THEN 'weekday' WHEN 'arrival_month' THEN 'month' WHEN 'is_weekend_num' THEN 'weekend' WHEN 'ships_waiting_port' THEN 'ships waiting in port' WHEN 'ships_waiting_same_type' THEN 'ships of same type waiting' WHEN 'ships_waiting_same_anchorage' THEN 'ships waiting at same place' WHEN 'arrivals_7d' THEN 'arrivals, last 7 days' WHEN 'berthed_7d' THEN 'berthed, last 7 days' WHEN 'avg_wait_7d' THEN 'avg wait, last 7 days' WHEN 'median_wait_7d' THEN 'median wait, last 7 days' WHEN 'avg_wait_7d_same_type' THEN 'avg wait same type, last 7 days' ELSE feature END AS feature, round(importance, 3) AS importance\n",
         "FROM ships.gold.model_feature_importance\n"
       ]
     },
@@ -172,7 +173,7 @@
               "lines": [
                 "## Where ships wait\n",
                 "\n",
-                "Port visits of cargo ships and tankers rebuilt from AIS positions in Los Angeles / Long Beach (LA_LB), Houston (HOU) and New York / New Jersey (NYNJ), 2021 and 2024. A **wait** is the time from stopping at an anchorage to reaching a berth. Use **Global filters** (top left) for port, vessel type and year.\n"
+                "Port visits of cargo ships and tankers rebuilt from AIS positions in Los Angeles / Long Beach (LA_LB), Houston (HOU) and New York / New Jersey (NYNJ), 2021 and 2024. A **wait** is the time from stopping to wait (at an anchorage or at sea) to reaching a berth. Use **Global filters** (top left) for port, vessel type and year.\n"
               ]
             }
           },
@@ -241,8 +242,8 @@
                   "datasetName": "ds_visits",
                   "fields": [
                     {
-                      "name": "anchored",
-                      "expression": "AVG(`anchored_pct`)"
+                      "name": "waited",
+                      "expression": "AVG(`waited_pct`)"
                     }
                   ],
                   "disaggregated": false
@@ -254,8 +255,8 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "anchored",
-                  "displayName": "% that waited at anchor",
+                  "fieldName": "waited",
+                  "displayName": "% of ships that waited",
                   "format": {
                     "type": "number-plain",
                     "abbreviation": "none",
@@ -268,7 +269,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "% that waited at anchor"
+                "title": "% of ships that waited"
               }
             }
           },
@@ -286,7 +287,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "median_wait",
@@ -303,7 +304,7 @@
               "encodings": {
                 "value": {
                   "fieldName": "median_wait",
-                  "displayName": "Median wait at anchor, h",
+                  "displayName": "Median wait, h (ships that waited)",
                   "format": {
                     "type": "number-plain",
                     "abbreviation": "none",
@@ -316,7 +317,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Median wait at anchor, h"
+                "title": "Median wait, h (ships that waited)"
               }
             }
           },
@@ -334,7 +335,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "gt24",
@@ -351,7 +352,7 @@
               "encodings": {
                 "value": {
                   "fieldName": "gt24",
-                  "displayName": "% of anchored ships waiting > 24 h",
+                  "displayName": "% of them waiting > 24 h",
                   "format": {
                     "type": "number-plain",
                     "abbreviation": "none",
@@ -364,23 +365,71 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "% of anchored ships waiting > 24 h"
+                "title": "% of them waiting > 24 h"
               }
             }
           },
           "position": {
             "x": 3,
             "y": 2,
-            "width": 2,
+            "width": 1,
             "height": 2
           }
         },
         {
           "widget": {
-            "name": "text_06",
+            "name": "counter_06",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_visits",
+                  "fields": [
+                    {
+                      "name": "at_sea",
+                      "expression": "AVG(`at_sea_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "at_sea",
+                  "displayName": "% of ships that waited at sea",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% of ships that waited at sea"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "text_07",
             "multilineTextboxSpec": {
               "lines": [
-                "**Reading the numbers.** Ships that go straight to a berth have no wait and are not in the anchor figures. All times are estimated from GPS position and speed.\n"
+                "**Reading the numbers.** Ships that go straight to a berth have no wait and are not in the wait figures. All times are estimated from GPS position and speed.\n"
               ]
             }
           },
@@ -393,7 +442,7 @@
         },
         {
           "widget": {
-            "name": "symbol-map_07",
+            "name": "symbol-map_08",
             "queries": [
               {
                 "name": "main_query",
@@ -444,7 +493,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "anchored visits"
+                  "displayName": "visits that waited here"
                 },
                 "color": {
                   "fieldName": "median(wait_hours)",
@@ -464,7 +513,7 @@
                 "showTitle": true,
                 "title": "Los Angeles / Long Beach: where ships wait",
                 "showDescription": true,
-                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+                "description": "Official anchorages only (waiting at sea is in the other charts). Size = visits, colour = median wait (h)."
               }
             }
           },
@@ -477,7 +526,7 @@
         },
         {
           "widget": {
-            "name": "symbol-map_08",
+            "name": "symbol-map_09",
             "queries": [
               {
                 "name": "main_query",
@@ -528,7 +577,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "anchored visits"
+                  "displayName": "visits that waited here"
                 },
                 "color": {
                   "fieldName": "median(wait_hours)",
@@ -548,7 +597,7 @@
                 "showTitle": true,
                 "title": "Houston / Galveston: where ships wait",
                 "showDescription": true,
-                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+                "description": "Official anchorages only (waiting at sea is in the other charts). Size = visits, colour = median wait (h)."
               }
             }
           },
@@ -561,7 +610,7 @@
         },
         {
           "widget": {
-            "name": "symbol-map_09",
+            "name": "symbol-map_10",
             "queries": [
               {
                 "name": "main_query",
@@ -612,7 +661,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "anchored visits"
+                  "displayName": "visits that waited here"
                 },
                 "color": {
                   "fieldName": "median(wait_hours)",
@@ -632,7 +681,7 @@
                 "showTitle": true,
                 "title": "New York / New Jersey: where ships wait",
                 "showDescription": true,
-                "description": "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details."
+                "description": "Official anchorages only (waiting at sea is in the other charts). Size = visits, colour = median wait (h)."
               }
             }
           },
@@ -645,12 +694,12 @@
         },
         {
           "widget": {
-            "name": "bar_10",
+            "name": "bar_11",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "port_area",
@@ -685,7 +734,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "median wait at anchor, h"
+                  "displayName": "median wait, h"
                 },
                 "color": {
                   "fieldName": "year",
@@ -697,7 +746,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "2021 vs 2024: median wait at anchor, h"
+                "title": "2021 vs 2024: median wait of ships that waited, h"
               },
               "mark": {
                 "layout": "group"
@@ -713,12 +762,12 @@
         },
         {
           "widget": {
-            "name": "bar_11",
+            "name": "bar_12",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "port_area",
@@ -765,7 +814,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "2021 vs 2024: share of anchored ships waiting > 24 h, %"
+                "title": "2021 vs 2024: share of waiting ships waiting > 24 h, %"
               },
               "mark": {
                 "layout": "group"
@@ -781,7 +830,7 @@
         },
         {
           "widget": {
-            "name": "line_12",
+            "name": "line_13",
             "queries": [
               {
                 "name": "main_query",
@@ -821,7 +870,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "ships at anchor per day"
+                  "displayName": "ships waiting per day"
                 },
                 "color": {
                   "fieldName": "year",
@@ -833,9 +882,9 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Los Angeles / Long Beach: ships at anchor per day",
+                "title": "Los Angeles / Long Beach: ships waiting per day",
                 "showDescription": true,
-                "description": "Weekly average. From mid-November 2021 ships were held far offshore under the new queueing system, so they drop out of the anchorages."
+                "description": "Weekly average. From mid-November 2021 ships were held far offshore under the new queueing system, beyond the area of our data, so the line drops."
               }
             }
           },
@@ -848,7 +897,7 @@
         },
         {
           "widget": {
-            "name": "line_13",
+            "name": "line_14",
             "queries": [
               {
                 "name": "main_query",
@@ -888,7 +937,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "ships at anchor per day"
+                  "displayName": "ships waiting per day"
                 },
                 "color": {
                   "fieldName": "year",
@@ -900,9 +949,9 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Houston / Galveston: ships at anchor per day",
+                "title": "Houston / Galveston: ships waiting per day",
                 "showDescription": true,
-                "description": "Weekly average. Sudden dips are gaps in the NOAA feed, not empty anchorages."
+                "description": "Weekly average. Sudden dips are gaps in the NOAA feed or storms (Nicholas Sep 2021, Beryl Jul 2024)."
               }
             }
           },
@@ -915,7 +964,7 @@
         },
         {
           "widget": {
-            "name": "line_14",
+            "name": "line_15",
             "queries": [
               {
                 "name": "main_query",
@@ -955,7 +1004,7 @@
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "ships at anchor per day"
+                  "displayName": "ships waiting per day"
                 },
                 "color": {
                   "fieldName": "year",
@@ -967,9 +1016,9 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "New York / New Jersey: ships at anchor per day",
+                "title": "New York / New Jersey: ships waiting per day",
                 "showDescription": true,
-                "description": "Weekly average. New York has almost no anchorage queue."
+                "description": "Weekly average. Most New York waiting happens at sea, south of Long Island, not in the anchorages."
               }
             }
           },
@@ -982,12 +1031,12 @@
         },
         {
           "widget": {
-            "name": "line_15",
+            "name": "line_16",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "month",
@@ -1034,7 +1083,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Seasonality: median wait at anchor by month"
+                "title": "Seasonality: median wait by month"
               }
             }
           },
@@ -1047,12 +1096,12 @@
         },
         {
           "widget": {
-            "name": "bar_16",
+            "name": "bar_17",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "length_class",
@@ -1124,12 +1173,12 @@
       "layout": [
         {
           "widget": {
-            "name": "text_17",
+            "name": "text_18",
             "multilineTextboxSpec": {
               "lines": [
                 "## Predicting the wait on arrival\n",
                 "\n",
-                "When a ship stops at anchor, the model predicts how many hours it will wait and the chance that the wait goes over 24 h. It is trained on January–September and tested on **October–December** of 2021 and 2024, months it has never seen. The **baseline** is simply the median wait for the same port and vessel type.\n"
+                "When a ship stops to wait (at an anchorage or at sea), the model predicts how many hours it will wait and the chance that the wait goes over 24 h. It is trained on January–September and tested on **October–December** of 2021 and 2024, months it has never seen. The **baseline** is simply the median wait for the same port and vessel type.\n"
               ]
             }
           },
@@ -1142,7 +1191,7 @@
         },
         {
           "widget": {
-            "name": "bar_18",
+            "name": "bar_19",
             "queries": [
               {
                 "name": "main_query",
@@ -1212,7 +1261,7 @@
         },
         {
           "widget": {
-            "name": "bar_19",
+            "name": "bar_20",
             "queries": [
               {
                 "name": "main_query",
@@ -1282,7 +1331,7 @@
         },
         {
           "widget": {
-            "name": "bar_20",
+            "name": "bar_21",
             "queries": [
               {
                 "name": "main_query",
@@ -1352,7 +1401,7 @@
         },
         {
           "widget": {
-            "name": "bar_21",
+            "name": "bar_22",
             "queries": [
               {
                 "name": "main_query",
@@ -1421,7 +1470,7 @@
         },
         {
           "widget": {
-            "name": "scatter_22",
+            "name": "scatter_23",
             "queries": [
               {
                 "name": "main_query",
@@ -1488,7 +1537,7 @@
         },
         {
           "widget": {
-            "name": "bar_23",
+            "name": "bar_24",
             "queries": [
               {
                 "name": "main_query",
@@ -1559,7 +1608,7 @@
         },
         {
           "widget": {
-            "name": "text_24",
+            "name": "text_25",
             "multilineTextboxSpec": {
               "lines": [
                 "**What the model can and can't do.** It beats the baseline, mostly in LA_LB, but the error is still large: the wait depends on berth schedules and cargo, which AIS doesn't show. Use it as an early estimate, not as a schedule.\n"
@@ -1582,7 +1631,7 @@
       "layout": [
         {
           "widget": {
-            "name": "filter_25",
+            "name": "filter_26",
             "queries": [
               {
                 "name": "f_ds_visits_port_area",
@@ -1598,9 +1647,9 @@
                 }
               },
               {
-                "name": "f_ds_anchored_port_area",
+                "name": "f_ds_waited_port_area",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "port_area",
@@ -1663,7 +1712,7 @@
                   {
                     "fieldName": "port_area",
                     "displayName": "Port",
-                    "queryName": "f_ds_anchored_port_area"
+                    "queryName": "f_ds_waited_port_area"
                   },
                   {
                     "fieldName": "port_area",
@@ -1697,7 +1746,7 @@
         },
         {
           "widget": {
-            "name": "filter_26",
+            "name": "filter_27",
             "queries": [
               {
                 "name": "f_ds_visits_vessel_type",
@@ -1713,9 +1762,9 @@
                 }
               },
               {
-                "name": "f_ds_anchored_vessel_type",
+                "name": "f_ds_waited_vessel_type",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "vessel_type",
@@ -1856,7 +1905,7 @@
                   {
                     "fieldName": "vessel_type",
                     "displayName": "Vessel type",
-                    "queryName": "f_ds_anchored_vessel_type"
+                    "queryName": "f_ds_waited_vessel_type"
                   },
                   {
                     "fieldName": "vessel_type",
@@ -1920,7 +1969,7 @@
         },
         {
           "widget": {
-            "name": "filter_27",
+            "name": "filter_28",
             "queries": [
               {
                 "name": "f_ds_visits_year",
@@ -1936,9 +1985,9 @@
                 }
               },
               {
-                "name": "f_ds_anchored_year",
+                "name": "f_ds_waited_year",
                 "query": {
-                  "datasetName": "ds_anchored",
+                  "datasetName": "ds_waited",
                   "fields": [
                     {
                       "name": "year",
@@ -2079,7 +2128,7 @@
                   {
                     "fieldName": "year",
                     "displayName": "Year",
-                    "queryName": "f_ds_anchored_year"
+                    "queryName": "f_ds_waited_year"
                   },
                   {
                     "fieldName": "year",

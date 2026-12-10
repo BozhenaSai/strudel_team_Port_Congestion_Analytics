@@ -19,11 +19,11 @@ METRIC_NAMES = ("CASE metric WHEN 'mae' THEN 'MAE' WHEN 'rmse' THEN 'RMSE' WHEN 
                 "WHEN 'precision_gt24' THEN 'precision' ELSE 'recall' END")
 
 FEATURE_NAMES = {
-    "anchorage_zone_id": "anchorage", "length": "ship length", "width": "ship width",
+    "waiting_place": "where it waits", "length": "ship length", "width": "ship width",
     "draft_before": "draft on arrival", "draft_missing": "draft unknown", "vessel_type": "vessel type",
     "port_area": "port", "arrival_hour_local": "hour of arrival", "arrival_dow_local": "weekday",
     "arrival_month": "month", "is_weekend_num": "weekend", "ships_waiting_port": "ships waiting in port",
-    "ships_waiting_same_type": "ships of same type waiting", "ships_waiting_same_anchorage": "ships waiting at same anchorage",
+    "ships_waiting_same_type": "ships of same type waiting", "ships_waiting_same_anchorage": "ships waiting at same place",
     "arrivals_7d": "arrivals, last 7 days", "berthed_7d": "berthed, last 7 days", "avg_wait_7d": "avg wait, last 7 days",
     "median_wait_7d": "median wait, last 7 days", "avg_wait_7d_same_type": "avg wait same type, last 7 days",
 }
@@ -34,20 +34,21 @@ DATASETS = {
 SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,
        month(arrival_date) AS month, {LENGTH_CLASS} AS length_class,
        wait_hours, berth_hours,
-       CASE WHEN anchorage_zone_id IS NOT NULL THEN 100.0 ELSE 0.0 END AS anchored_pct
+       CASE WHEN wait_hours > 0 THEN 100.0 ELSE 0.0 END AS waited_pct,
+       CASE WHEN waiting_area IN ('outside', 'both') THEN 100.0 ELSE 0.0 END AS at_sea_pct
 FROM {G}.fct_port_visit WHERE NOT is_partial""",
-    "ds_anchored": f"""
+    "ds_waited": f"""
 SELECT visit_id, port_area, vessel_type, CAST(year(arrival_date) AS STRING) AS year,
        month(arrival_date) AS month, {LENGTH_CLASS} AS length_class,
        wait_hours, CASE WHEN wait_hours > 24 THEN 100.0 ELSE 0.0 END AS gt24_pct
-FROM {G}.fct_port_visit WHERE NOT is_partial AND anchorage_zone_id IS NOT NULL""",
+FROM {G}.fct_port_visit WHERE NOT is_partial AND wait_hours > 0""",
 }
 PORTS = {"LA_LB": "Los Angeles / Long Beach", "HOU": "Houston / Galveston", "NYNJ": "New York / New Jersey"}
 DAILY_NOTES = {
     "LA_LB": "Weekly average. From mid-November 2021 ships were held far offshore under the new queueing "
-             "system, so they drop out of the anchorages.",
-    "HOU": "Weekly average. Sudden dips are gaps in the NOAA feed, not empty anchorages.",
-    "NYNJ": "Weekly average. New York has almost no anchorage queue.",
+             "system, beyond the area of our data, so the line drops.",
+    "HOU": "Weekly average. Sudden dips are gaps in the NOAA feed or storms (Nicholas Sep 2021, Beryl Jul 2024).",
+    "NYNJ": "Weekly average. Most New York waiting happens at sea, south of Long Island, not in the anchorages.",
 }
 for port in PORTS:
     DATASETS[f"ds_map_{port}"] = f"""
@@ -55,14 +56,14 @@ SELECT z.zone_name, z.centroid_lat AS lat, z.centroid_lon AS lon, v.vessel_type,
        CAST(year(v.arrival_date) AS STRING) AS year, v.wait_hours
 FROM {G}.fct_port_visit v JOIN {G}.dim_zone z ON z.zone_id = v.anchorage_zone_id
 WHERE NOT v.is_partial AND v.port_area = '{port}'"""
-    # ships at anchor per day, averaged by week so 2021 and 2024 fit on one axis
+    # ships waiting per day, averaged by week so 2021 and 2024 fit on one axis
     # (week 53 has only 1-2 days, hence the division by the real number of days)
     DATASETS[f"ds_daily_{port}"] = f"""
 SELECT vessel_type, CAST(year(d) AS STRING) AS year, floor((dayofyear(d) - 1) / 7) + 1 AS week,
        count(*) / CASE WHEN dayofyear(d) > 364 THEN dayofyear(last_day(make_date(year(d), 12, 1))) - 364
                        ELSE 7 END AS ships_per_day
 FROM (SELECT vessel_type, explode(sequence(to_date(arrival_ts), to_date(berth_ts))) AS d
-      FROM {G}.fct_port_visit WHERE anchorage_zone_id IS NOT NULL AND port_area = '{port}')
+      FROM {G}.fct_port_visit WHERE wait_hours > 0 AND port_area = '{port}')
 WHERE year(d) IN (2021, 2024)
 GROUP BY vessel_type, d"""
 DATASETS.update({
@@ -162,43 +163,44 @@ overview = [
     text(["## Where ships wait",
           "Port visits of cargo ships and tankers rebuilt from AIS positions in Los Angeles / Long Beach (LA_LB), "
           "Houston (HOU) and New York / New Jersey (NYNJ), 2021 and 2024. "
-          "A **wait** is the time from stopping at an anchorage to reaching a berth. "
+          "A **wait** is the time from stopping to wait (at an anchorage or at sea) to reaching a berth. "
           "Use **Global filters** (top left) for port, vessel type and year."],
          P(0, 0, 6, 2)),
     counter("ds_visits", "visits", "COUNT(`visit_id`)", "Port visits", P(0, 2, 1, 2), places=0),
-    counter("ds_visits", "anchored", "AVG(`anchored_pct`)", "% that waited at anchor", P(1, 2, 1, 2)),
-    counter("ds_anchored", "median_wait", "MEDIAN(`wait_hours`)", "Median wait at anchor, h", P(2, 2, 1, 2)),
-    counter("ds_anchored", "gt24", "AVG(`gt24_pct`)", "% of anchored ships waiting > 24 h", P(3, 2, 2, 2)),
+    counter("ds_visits", "waited", "AVG(`waited_pct`)", "% of ships that waited", P(1, 2, 1, 2)),
+    counter("ds_waited", "median_wait", "MEDIAN(`wait_hours`)", "Median wait, h (ships that waited)", P(2, 2, 1, 2)),
+    counter("ds_waited", "gt24", "AVG(`gt24_pct`)", "% of them waiting > 24 h", P(3, 2, 1, 2)),
+    counter("ds_visits", "at_sea", "AVG(`at_sea_pct`)", "% of ships that waited at sea", P(4, 2, 1, 2)),
     text(["**Reading the numbers.** Ships that go straight to a berth have no wait and are not in the "
-          "anchor figures. All times are estimated from GPS position and speed."], P(5, 2, 1, 2)),
+          "wait figures. All times are estimated from GPS position and speed."], P(5, 2, 1, 2)),
     *[chart("symbol-map", f"ds_map_{port}",
             [f("lat"), f("lon"), f("zone_name"), f("count(wait_hours)", "COUNT(`wait_hours`)"),
              f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
             {"coordinates": {"latitude": {"fieldName": "lat", "displayName": "latitude"},
                              "longitude": {"fieldName": "lon", "displayName": "longitude"}},
-             "size": qnt("count(wait_hours)", "anchored visits"),
+             "size": qnt("count(wait_hours)", "visits that waited here"),
              "color": qnt("median(wait_hours)", "median wait, h"),
              "extra": [{"fieldName": "zone_name", "displayName": "anchorage"}]},
             f"{name}: where ships wait", P(2 * i, 4, 2, 6),
-            "One point per anchorage. Size = anchored visits, colour = median wait (h); hover for details.",
+            "Official anchorages only (waiting at sea is in the other charts). Size = visits, colour = median wait (h).",
             version=2)
       for i, (port, name) in enumerate(PORTS.items())],
-    chart("bar", "ds_anchored", [f("port_area"), f("year"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
-          {"x": cat("port_area", "port"), "y": qnt("median(wait_hours)", "median wait at anchor, h"),
+    chart("bar", "ds_waited", [f("port_area"), f("year"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
+          {"x": cat("port_area", "port"), "y": qnt("median(wait_hours)", "median wait, h"),
            "color": cat("year", "year")},
-          "2021 vs 2024: median wait at anchor, h", P(0, 10, 3, 5), group=True),
-    chart("bar", "ds_anchored", [f("port_area"), f("year"), f("avg(gt24_pct)", "AVG(`gt24_pct`)")],
+          "2021 vs 2024: median wait of ships that waited, h", P(0, 10, 3, 5), group=True),
+    chart("bar", "ds_waited", [f("port_area"), f("year"), f("avg(gt24_pct)", "AVG(`gt24_pct`)")],
           {"x": cat("port_area", "port"), "y": qnt("avg(gt24_pct)", "% waiting > 24 h"), "color": cat("year", "year")},
-          "2021 vs 2024: share of anchored ships waiting > 24 h, %", P(3, 10, 3, 5), group=True),
+          "2021 vs 2024: share of waiting ships waiting > 24 h, %", P(3, 10, 3, 5), group=True),
     *[chart("line", f"ds_daily_{port}", [f("week"), f("year"), f("sum(ships_per_day)", "SUM(`ships_per_day`)")],
-            {"x": qnt("week", "week of the year"), "y": qnt("sum(ships_per_day)", "ships at anchor per day"),
+            {"x": qnt("week", "week of the year"), "y": qnt("sum(ships_per_day)", "ships waiting per day"),
              "color": cat("year", "year")},
-            f"{name}: ships at anchor per day", P(2 * i, 15, 2, 5), DAILY_NOTES[port])
+            f"{name}: ships waiting per day", P(2 * i, 15, 2, 5), DAILY_NOTES[port])
       for i, (port, name) in enumerate(PORTS.items())],
-    chart("line", "ds_anchored", [f("month"), f("year"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
+    chart("line", "ds_waited", [f("month"), f("year"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
           {"x": qnt("month", "month"), "y": qnt("median(wait_hours)", "median wait, h"), "color": cat("year", "year")},
-          "Seasonality: median wait at anchor by month", P(0, 20, 3, 5)),
-    chart("bar", "ds_anchored", [f("length_class"), f("vessel_type"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
+          "Seasonality: median wait by month", P(0, 20, 3, 5)),
+    chart("bar", "ds_waited", [f("length_class"), f("vessel_type"), f("median(wait_hours)", "MEDIAN(`wait_hours`)")],
           {"x": cat("length_class", "ship length"), "y": qnt("median(wait_hours)", "median wait, h"),
            "color": cat("vessel_type", "type")},
           "Wait by vessel type and size", P(3, 20, 3, 5),
@@ -207,7 +209,7 @@ overview = [
 
 prediction = [
     text(["## Predicting the wait on arrival",
-          "When a ship stops at anchor, the model predicts how many hours it will wait and the chance that the "
+          "When a ship stops to wait (at an anchorage or at sea), the model predicts how many hours it will wait and the chance that the "
           "wait goes over 24 h. It is trained on January–September and tested on **October–December** of 2021 "
           "and 2024, months it has never seen. The **baseline** is simply the median wait for the same port and "
           "vessel type."],

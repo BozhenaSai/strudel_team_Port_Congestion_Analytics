@@ -2,9 +2,9 @@
 
 ## Who it is for
 
-* **Port and terminal planners** who want to see where and when the anchorage queue grows.
+* **Port and terminal planners** who want to see where and when the queue of waiting ships grows.
 * **Shipping and chartering desks** who need an early estimate of how long a ship that has just
-  stopped at anchor will wait, and whether the wait is likely to pass 24 hours (demurrage risk).
+  stopped to wait will wait, and whether the wait is likely to pass 24 hours (demurrage risk).
 * **Analysts** comparing the 2021 congestion crisis with a normal year (2024).
 
 The product has two parts: an **AI/BI dashboard** (`ml_dashboard/Where Ships Wait`) and a **model**
@@ -20,23 +20,24 @@ per-port daily charts already show one port each, so only the vessel type and ye
 
 | Chart | Question it answers |
 |---|---|
-| Counters | How many visits, what share waited at anchor, median wait, share waiting > 24 h |
-| Maps, one per port | Where ships wait; point size = number of anchored visits, colour = median wait |
+| Counters | How many visits, what share waited, median wait, share waiting > 24 h, share that waited at sea |
+| Maps, one per port | Which official anchorages are used; point size = visits, colour = median wait (waiting at sea is not on the maps) |
 | 2021 vs 2024 bars | How much shorter the waits are now, per port |
-| Ships at anchor per day, one chart per port | When the queue built up and cleared, 2021 against 2024 (weekly average) |
+| Ships waiting per day, one chart per port | When the queue built up and cleared, 2021 against 2024 (weekly average) |
 | Seasonality | Which months are worst |
 | Wait by vessel type and size | Whether big ships or tankers wait longer |
 
 **Page "Prediction"**: model vs baseline metrics, error by port, what the model predicts for short
 and long waits, predicted vs actual wait for every test visit, and the features the models rely on.
 
-How to read a wait: it is the time from the ship stopping at an anchorage to the ship stopping at a
+How to read a wait: it is the time from the ship stopping to wait (at an official anchorage, or at
+sea outside every zone and away from the harbour) to the ship stopping at a
 berth, estimated from AIS GPS positions and speed (see `visits/ALGORITHM.md`). Ships that go
-straight to a berth wait 0 hours and are not part of the anchor figures.
+straight to a berth wait 0 hours and are not part of the wait figures.
 
 ## Using the model
 
-For every visit where the ship anchored, `gold.pred_visit` holds:
+For every visit where the ship waited, `gold.pred_visit` holds:
 
 | Column | Meaning |
 |---|---|
@@ -49,38 +50,45 @@ For every visit where the ship anchored, `gold.pred_visit` holds:
 Only the `test` rows show honest quality: the model never saw those months. Join on `visit_id` with
 `gold.fct_port_visit` for the actual times.
 
-**What the model knows at arrival:** the port and anchorage, vessel type, length, width and
+**What the model knows at arrival:** the port and where it waits (anchorage, or at sea), vessel type, length, width and
 reported draft, the local hour, weekday and month, how many ships are waiting in the port right now
-(all, same type, same anchorage), how many arrived and berthed in the last 7 days, and the waits of
+(all, same type, same place), how many arrived and berthed in the last 7 days, and the waits of
 ships that berthed in the last 7 days. Nothing that happens after the arrival is used; the feature
 notebook checks this on a sample.
 
 ## How good it is
 
-Trained on January–September, tested on October–December of 2021 and 2024 (3 849 visits). A
+Trained on January–September, tested on October–December of 2021 and 2024 (4 454 visits). A
 random split would mix visits of the same week, which share the same queue, and overstate the
 quality.
 
 | Model | MAE, h | RMSE, h | AUC (> 24 h) | Precision | Recall |
 |---|---|---|---|---|---|
-| **Gradient-boosted trees (used)** | **37.1** | **67.3** | **0.647** | 0.682 | 0.943 |
-| Linear / logistic regression | 37.2 | 67.4 | 0.619 | 0.670 | 0.977 |
-| Baseline: median of port + vessel type | 38.5 | 67.4 | 0.545 | 0.663 | 0.985 |
+| Gradient-boosted trees | 41.4 | **77.9** | **0.635** (used) | 0.690 | 0.916 |
+| Linear / logistic regression | **41.4** (used) | 78.9 | 0.619 | 0.677 | 0.964 |
+| Baseline: median of port + vessel type | 43.0 | 78.4 | 0.537 | 0.667 | 0.967 |
 
-Mean error by port on the test months: LA_LB 66.7 h (baseline 74.0), HOU 34.7 h (35.5),
-NYNJ 13.5 h (14.0).
+For the wait in hours the two models are tied (MAE 41.440 vs 41.445 h); the notebook picks the lower
+MAE, here the linear one. For "more than 24 h" the trees are clearly better.
+
+Mean error by port on the test months: LA_LB 83.3 h (baseline 90.3), HOU 36.5 h (37.2),
+NYNJ 24.7 h (25.3).
 
 **What it can do.** It ranks visits by risk of a long wait clearly better than the baseline
-(AUC 0.65 vs 0.55), and it helps most in LA_LB, where the queue length matters most.
+(AUC 0.64 vs 0.54), and it helps most in LA_LB, where the queue length matters most.
 
 **What it cannot do.**
 
-* The error is still large (about 37 hours on average). The wait depends on berth schedules,
+* The error is still large (about 41 hours on average). The wait depends on berth schedules,
   cargo readiness and pilot and tug availability, none of which AIS shows. Treat a prediction as an
   early estimate, not as a schedule.
-* Waits longer than 24 hours are the majority (65 % of anchored visits), so at the 0.5 threshold
-  the classifier flags almost every ship (90 %). Use `pred_gt24h_prob` to **rank** ships or pick a
-  higher threshold; precision rises above the 65 % base rate only slowly.
+* Waits longer than 24 hours are the majority (66 % of visits that waited), so at the 0.5 threshold
+  the classifier flags almost every ship (88 %). Use `pred_gt24h_prob` to **rank** ships or pick a
+  higher threshold; precision rises above the 66 % base rate only slowly.
+* It keeps predicting one to two days: for test visits that really waited under 12 h it predicts
+  35 h (median), for those that waited more than 4 days 43 h.
+* Draft on arrival is one of its main inputs, but the raw NOAA data reports draft much less often in
+  2021 than in 2024, so the feature means slightly different things in the two years.
 * Times come from GPS and speed, not from official port records, so the labels themselves are
   estimates.
 * 2021 was a crisis year and 2024 a normal one; both are in training and in test, but a new kind of

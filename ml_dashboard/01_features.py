@@ -2,15 +2,15 @@
 # MAGIC %md
 # MAGIC # 01. Features → `gold.features_visit`
 # MAGIC
-# MAGIC One row per anchored visit (the ship waited at anchor before berthing) with features known
+# MAGIC One row per visit where the ship waited before berthing (at an anchorage or stopped at sea) with features known
 # MAGIC **at the moment of arrival** and the labels `wait_hours`, `wait_gt_24h`.
 # MAGIC
 # MAGIC | Feature | How it is computed (no data after arrival) |
 # MAGIC |---|---|
-# MAGIC | `port_area`, `anchorage_zone_id`, `vessel_type`, `length`, `width`, `draft_before` | from the visit; `draft_before` is reported on arrival |
+# MAGIC | `port_area`, `waiting_place` (anchorage, or `outside` at sea), `vessel_type`, `length`, `width`, `draft_before` | from the visit; `draft_before` is reported on arrival |
 # MAGIC | `arrival_hour_local`, `arrival_dow_local`, `arrival_month`, `is_weekend` | arrival time in the port's local time zone |
-# MAGIC | `ships_waiting_port` / `_same_type` / `_same_anchorage` | other anchored visits that arrived earlier and had **not berthed yet** at this arrival |
-# MAGIC | `arrivals_7d` | anchored arrivals in the port in the 7 days before |
+# MAGIC | `ships_waiting_port` / `_same_type` / `_same_anchorage` | other waiting visits that arrived earlier and had **not berthed yet** at this arrival |
+# MAGIC | `arrivals_7d` | arrivals of waiting ships in the port in the 7 days before |
 # MAGIC | `berthed_7d`, `avg_wait_7d`, `median_wait_7d`, `avg_wait_7d_same_type` | visits that **berthed** in the 7 days before: only finished waits are used |
 # MAGIC
 # MAGIC `split`: `train` = January–September, `test` = October–December (both years), `warmup` = the first
@@ -50,7 +50,7 @@ check = spark.sql(f"""
   FROM s
   JOIN (SELECT s.visit_id, count(o.visit_id) AS n
         FROM s LEFT JOIN {args['catalog']}.gold.fct_port_visit o
-          ON o.port_area = s.port_area AND o.anchorage_zone_id IS NOT NULL
+          ON o.port_area = s.port_area AND o.wait_hours > 0
          AND o.arrival_ts < s.arrival_ts AND o.berth_ts > s.arrival_ts
          AND o.arrival_ts >= s.arrival_ts - INTERVAL 60 DAYS
         GROUP BY s.visit_id) x ON x.visit_id = s.visit_id

@@ -16,7 +16,7 @@
 # MAGIC | linear | `LinearRegression` (one-hot categories) | `LogisticRegression` |
 # MAGIC | gbt | `GBTRegressor` (gradient-boosted trees) | `GBTClassifier` |
 # MAGIC
-# MAGIC The better model of each task (lower MAE, higher AUC) writes `pred_visit` for every anchored visit,
+# MAGIC The better model of each task (lower MAE, higher AUC) writes `pred_visit` for every visit that waited,
 # MAGIC with the baseline next to it. Metrics are kept in `model_metrics`, feature importances in
 # MAGIC `model_feature_importance`.
 
@@ -33,7 +33,7 @@ seed = int(dbutils.widgets.get("seed"))
 run_date = dt.datetime.utcnow().strftime("%Y-%m-%d")
 version_base = dbutils.widgets.get("model_version").strip() or run_date
 
-CATEGORICAL = ["port_area", "anchorage_zone_id", "vessel_type"]
+CATEGORICAL = ["port_area", "waiting_place", "vessel_type"]
 NUMERIC = ["length", "width", "draft_before", "draft_missing", "arrival_hour_local", "arrival_dow_local",
            "arrival_month", "is_weekend_num", "ships_waiting_port", "ships_waiting_same_type",
            "ships_waiting_same_anchorage", "arrivals_7d", "berthed_7d", "avg_wait_7d", "median_wait_7d",
@@ -174,7 +174,7 @@ pred_query = f"""
 """
 # same trick as in ml_sql.py: create once, then INSERT OVERWRITE (the Job can write but doesn't own the table)
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {catalog}.gold.pred_visit
-  COMMENT 'predicted wait at arrival for every anchored visit, with the baseline next to it'
+  COMMENT 'predicted wait at arrival for every visit that waited, with the baseline next to it'
   AS SELECT * FROM ({pred_query}) LIMIT 0""")
 spark.sql(f"INSERT OVERWRITE {catalog}.gold.pred_visit {pred_query}")
 display(spark.sql(f"SELECT split, count(*) FROM {catalog}.gold.pred_visit GROUP BY 1"))
