@@ -142,6 +142,10 @@ Reliability check: 30 visits sampled from the earlier version of the visit table
 
 Before and after (non-partial visits, share that waited / median wait of those): LA_LB 2021 32% / 69.9 h → 54% / 88.0 h, NYNJ 2021 10% / 14.0 h → 29% / 24.7 h, HOU 67% / 38.5 h → 71% / 38.9 h. Of the 14 problems sent to Role B, 10 are resolved, 1 is partly resolved and 3 are open. Details: `analysis/results_Q2_Q3.md` (section 'Before and after the reliability check'), `analysis/tables/before_after_*.csv`. The file names `08_manual_check_sample.py`, `09_manual_check_review.py`, `10_manual_check_compile.py` and `tables/manual_check_*.csv` keep their original names.
 
+## Use of AI
+
+We used an AI assistant in a consulting role during this project. We used it to discuss design options, to clarify concepts and the behavior of tools such as Spark, Delta tables and Databricks, and to get feedback on our approach, for example how to structure the analysis and how to word the limitations of our results.
+
 ## Data sources
  
 - NOAA / BOEM MarineCadastre, AIS Vessel Traffic: <https://hub.marinecadastre.gov/pages/vesseltraffic>,
