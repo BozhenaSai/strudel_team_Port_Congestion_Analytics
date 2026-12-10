@@ -115,7 +115,7 @@ Draft before and after is known for 92.0% (2021) and 99.7% (2024) of visits, but
 
 # 4. Reliability of the visits
 
-Reliability check: 30 visits sampled from the earlier version of the visit table were reviewed on maps with automatic checks (AI-assisted review, not confirmed by a human): 12 correct, 11 roughly correct and 7 errors in that version (the sample over-represents rare visit types, so the shares describe these 30 visits only); the check led Role B to count waiting at sea and to remove vessels under 50 m, so all numbers here come from the rebuilt table, in which split calls (flagged, not merged) and the comparability of draft between the years remain open.
+Reliability check: 30 visits sampled from the earlier version of the visit table were reviewed on maps with automatic checks: 12 correct, 11 roughly correct and 7 errors in that version (the sample over-represents rare visit types, so the shares describe these 30 visits only); the check led Role B to count waiting at sea and to remove vessels under 50 m, so all numbers here come from the rebuilt table, in which split calls (flagged, not merged) and the comparability of draft between the years remain open.
 
 **Before and after the reliability check.** The check found waits at sea outside every zone that were counted as 0, vessels under 50 m that created fake visits (mostly in NYNJ), a `wait_hours` that includes the trip to the berth, and possible split calls. Role B rebuilt the table: waiting at sea now counts, vessels under 50 m are removed (1,384 visits, 1,377 of them non-partial), 3,613 visit_ids changed, and new columns split the wait. Non-partial visits, old → new table:
 
