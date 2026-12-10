@@ -1,6 +1,6 @@
 """Task 8: stratified random sample of 45 visits for the review (15 per port).
 
-Population: prepared dataset (common.load_visits): is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled.
+Population: the OLD table (before the reliability fixes, common.load_visits_before_review): is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled.
 Strata inside each port: anchored (wait_hours > 0) x has_gaps. The 15 visits of a port are allocated to the four cells roughly in
 proportion to the cell's share of the port's visits (largest-remainder rounding), with at least 1 visit in every non-empty cell so that
 each type (anchored / not, with / without gaps) is represented. Fixed seed (common.SEED). Sampling is without replacement.
@@ -10,10 +10,12 @@ Output: tables/manual_check_sample.csv, tables/manual_check_strata.csv (allocati
 import numpy as np
 import pandas as pd
 
-from common import SEED, load_visits, save_table, write_section
+from common import SEED, load_visits_before_review, save_table, write_section
 
 N_PER_PORT = 15
-df = load_visits()
+# The sample was drawn from, and reviewed against, the table BEFORE the reliability fixes (fct_port_visit_before_review).
+# Re-running with the same seed on that table reproduces the same 45 visits. (The rebuilt table has other visit_ids.)
+df = load_visits_before_review()
 rng = np.random.default_rng(SEED)
 
 alloc_rows, parts = [], []
@@ -49,9 +51,9 @@ print(alloc.to_string(index=False))
 print(out.groupby("port_area").agg(n=("visit_id", "size"), anchored=("anchorage_zone_id", lambda s: s.notna().sum()), has_gaps=("has_gaps", "sum")))
 print("years:", S.year.value_counts().to_dict(), " wait_hours of anchored sampled: ", S[S.anchored].wait_hours.round(1).describe()[["min", "50%", "max"]].to_dict())
 
-txt = f"""## Task 8 - Sample of visits for the reliability check
+txt = f"""## Task 8 - Sample of visits for the reliability check (drawn from the table before the fixes)
 
-**What.** `tables/manual_check_sample.csv`: 45 visits, 15 per port (LA_LB, HOU, NYNJ), drawn at random without replacement with fixed seed {SEED} from the prepared dataset ({len(df):,} visits: is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled).
+**What.** `tables/manual_check_sample.csv`: 45 visits, 15 per port (LA_LB, HOU, NYNJ), drawn at random without replacement with fixed seed {SEED} from the table as it was before the reliability fixes ({len(df):,} visits, `fct_port_visit_before_review`: is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled).
 Columns: visit_id, port_area, arrival_ts, berth_ts, departure_ts (UTC), wait_hours, berth_hours, has_gaps, anchorage_zone_id. The visits are examined in section 'Reliability check of visits' below.
 
 **Stratification.** Inside each port the 15 visits are spread over anchored / not anchored x has_gaps / no gaps roughly in proportion to their share in that port (largest-remainder rounding), with at least one visit in every non-empty cell so that every type is covered.
@@ -63,5 +65,5 @@ Because NYNJ visits rarely anchor, the proportional allocation gives that port f
 The check can only judge the track against the zones as drawn (zones were derived from the data); it cannot validate waiting time against official records.
 The random sample may not contain the cases flagged in this analysis as suspicious. If time allows, a small extra targeted sample would be useful: HOU anchored visits arriving on 2024-07-09, LA_LB anchored visits on the burst days listed in `tables/q1_queue_anomalies.csv`, and LA_LB ships of 300 m or more with berth times above 100 h (see Task 7).
 """
-write_section("task8_manual_check", txt)
+write_section("task8_review_sample", txt)
 print("section task8 written")

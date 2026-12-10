@@ -4,15 +4,19 @@ Inputs : tables/manual_check_auto_checks.csv     (09_manual_check_review.py: aut
          tables/manual_check_initial_review.csv  (verdict and note per visit after looking at each map, 30 visits)
          tables/manual_check_second_review.csv   (second look at the 10 most doubtful visits with explicit thresholds,
                                                   facts from 11_second_review_facts.py)
-Outputs: tables/manual_check_results.csv, manual_check_summary.csv, errors_for_role_B.csv, q1_small_vessel_sensitivity.csv;
-         section "manual_check_ai" in results_Q2_Q3.md
+Outputs: tables/manual_check_results.csv, manual_check_summary.csv, errors_for_role_B.csv (only if it does not exist yet: Role B has
+         added role_B_status to it, so it is never overwritten), q1_small_vessel_sensitivity.csv (OLD table, superseded);
+         section "visit_review" in results_Q2_Q3.md
+
+The reviewed visits belong to the table BEFORE the reliability fixes (fct_port_visit_before_review); everything here is computed on that
+table (common.load_visits_before_review). What happened to them in the rebuilt table is in 13_before_after.py.
 
 Final verdict = verdict of the second look where it exists (10 visits), otherwise the initial verdict.
 """
 import numpy as np
 import pandas as pd
 
-from common import DATA_DIR, TABLE_DIR, load_visits, save_table, write_section
+from common import DATA_DIR, TABLE_DIR, load_visits_before_review, reliability_sentence, save_table, write_section
 from importlib import import_module
 
 rv = import_module("09_manual_check_review")  # load_points() and the state definition
@@ -104,10 +108,13 @@ eb["role_B_status"] = ""
 eb = eb.sort_values(["severity", "final_issue_type", "port_area"])[["visit_id", "port_area", "severity", "final_issue_type", "what_is_wrong", "evidence",
                                                                   "suggested_check", "check_status", "image", "role_B_status"]].rename(
     columns={"final_issue_type": "issue_type", "image": "map_image"})
-save_table(eb, "errors_for_role_B.csv")
+if (TABLE_DIR / "errors_for_role_B.csv").exists():
+    print("errors_for_role_B.csv exists (it holds Role B's answers in role_B_status): not overwritten")
+else:
+    save_table(eb, "errors_for_role_B.csv")
 
 # ---------------------------------------------------------------- extra evidence: small vessels (length < 50 m)
-d = load_visits()
+d = load_visits_before_review()  # OLD table: this sensitivity is superseded, the rebuilt table has no vessels under 50 m
 d["small"] = d.length < 50
 srows = []
 for port in ["LA_LB", "HOU", "NYNJ", "ALL"]:
@@ -124,6 +131,7 @@ small_n = int(d.small.sum())
 
 # ---------------------------------------------------------------- report section
 n = len(out)
+RS = reliability_sentence()  # reads manual_check_summary.csv, written above
 n2 = int((out.recheck_verdict != "").sum())
 fin = summ[(summ.scope == "ALL") & summ.basis.str.startswith("final")].iloc[0]
 all_md = summ[summ.scope == "ALL"][["basis", "n", "correct", "roughly_correct", "error", "pct_correct", "pct_error"]].to_markdown(index=False)
@@ -140,7 +148,9 @@ miss_ports = ", ".join(f"{k} {v}" for k, v in miss.port_area.value_counts().item
 
 txt = f"""## Reliability check of visits
 
-**Reliability check:** {n} sampled visits (10 per port) were reviewed on maps with automatic checks (AI-assisted review); {int(fin['correct'])} correct, {int(fin['roughly_correct'])} roughly correct, {int(fin['error'])} errors; the sample over-represents rare visit types, so the shares describe these {n} visits only.
+{RS}
+
+The review was made on the table as it was before the fixes (`fct_port_visit_before_review`); what happened to these visits in the rebuilt table is in the section 'Before and after the reliability check' below.
 
 **Method.** For each visit the ship's points (`silver_ais_zoned`) and the zones (`dim_zone`) were read with SELECT statements, and a map plus a speed/zone timeline was drawn (`figures/manual_check/<visit_id>.png`). Automatic checks (code in `analysis/09_manual_check_review.py`): share of the waiting interval slow (<= 1 kn) in an anchorage zone and of the berth interval slow in a port zone; hours slow outside all zones in the 12 h before arrival; largest silence inside the visit; distance in time to the previous and next visit of the same vessel (< 6 h = major, < 24 h = minor); nearest point to arrival_ts.
 **Verdicts.** `error` = reconstruction clearly wrong or not a real call (e.g. a ship stationary outside the zones for hours while wait_hours = 0; a harbour craft); `roughly_correct` = times consistent with the track but with a limitation (silence, transit counted as waiting, ambiguous neighbouring visit); `correct` = times consistent with the track, no issue.
@@ -163,9 +173,11 @@ Files: `tables/manual_check_results.csv` (one row per visit), `tables/manual_che
 
 {by_type_md}
 
-1. **Waiting outside the zones is not counted (NYNJ, also HOU).** In {len(miss)} sampled visits ({miss_ports}) the ship was stationary at sea, outside every zone, for about 3-8 h before berthing, while `wait_hours` is 0. The two largest cases are NYNJ visits with 7.6 and 7.8 h, 27-33 km from the nearest anchorage zone. This fits the low share of NYNJ visits that anchored ({sv_nynj_all.loc[2021, 'share_anchored_pct']}% / {sv_nynj_all.loc[2024, 'share_anchored_pct']}% in 2021 / 2024) and Role B's note that part of the LA queue in 2021 was outside the zones; it suggests waits are **under-estimated** where the waiting place is not in `dim_zone`. The reason the ships stopped (waiting for a berth, a pilot or weather) is not visible in the data. Not quantified for the whole table (it would need all points).
-2. **Small harbour craft produce fake visits.** Three NYNJ visits are by 25-29 m vessels typed Tanker. In the whole table {small_n:,} visits ({small_share['LA_LB']}% in LA_LB, {small_share['HOU']}% in HOU, {small_share['NYNJ']}% in NYNJ) are by vessels shorter than 50 m; excluding them changes the NYNJ median wait of anchored visits from {sv_nynj_all.loc[2021, 'median_wait_anchored_h']} to {sv_nynj.loc[2021, 'median_wait_anchored_h']} h (2021) and from {sv_nynj_all.loc[2024, 'median_wait_anchored_h']} to {sv_nynj.loc[2024, 'median_wait_anchored_h']} h (2024) (`tables/q1_small_vessel_sensitivity.csv`).
-3. **`wait_hours` includes the transit from the anchorage to the berth.** In the {len(anch)} sampled visits that anchored, the time slow in the anchorage is on average {anch.wait_anchor_state_h.sum() / anch.wait_hours.sum() * 100:.0f}% of `wait_hours`; in the sampled HOU visits the difference is {hou_t.min():.1f}-{hou_t.max():.1f} h per visit. Negligible for waits of days, but large for short waits (e.g. {ex.wait_hours:.1f} h reported vs {ex.wait_anchor_state_h:.1f} h slow at anchor).
+Findings on the table version that was reviewed; Role B's fixes for them are in the section 'Before and after the reliability check'.
+
+1. **Waiting outside the zones was not counted (NYNJ, also HOU).** In {len(miss)} sampled visits ({miss_ports}) the ship was stationary at sea, outside every zone, for about 3-8 h before berthing, while `wait_hours` was 0. The two largest cases are NYNJ visits with 7.6 and 7.8 h, 27-33 km from the nearest anchorage zone. This fitted the low share of NYNJ visits that waited at an anchorage in that version ({sv_nynj_all.loc[2021, 'share_anchored_pct']}% / {sv_nynj_all.loc[2024, 'share_anchored_pct']}% in 2021 / 2024). The reason the ships stopped (waiting for a berth, a pilot or weather) is not visible in the data.
+2. **Small harbour craft produced fake visits.** Three NYNJ visits are by 25-29 m vessels typed Tanker. In that version {small_n:,} non-partial visits ({small_share['LA_LB']}% in LA_LB, {small_share['HOU']}% in HOU, {small_share['NYNJ']}% in NYNJ) were by vessels shorter than 50 m; excluding them changed the NYNJ median wait of the visits that waited from {sv_nynj_all.loc[2021, 'median_wait_anchored_h']} to {sv_nynj.loc[2021, 'median_wait_anchored_h']} h (2021) and from {sv_nynj_all.loc[2024, 'median_wait_anchored_h']} to {sv_nynj.loc[2024, 'median_wait_anchored_h']} h (2024) (`tables/q1_small_vessel_sensitivity.csv`, old table, superseded: these vessels are no longer in the data).
+3. **`wait_hours` includes the transit from the waiting place to the berth.** In the {len(anch)} sampled visits that waited at an anchorage, the time slow in the anchorage was on average {anch.wait_anchor_state_h.sum() / anch.wait_hours.sum() * 100:.0f}% of `wait_hours`; in the sampled HOU visits the difference is {hou_t.min():.1f}-{hou_t.max():.1f} h per visit. Negligible for waits of days, but large for short waits (e.g. {ex.wait_hours:.1f} h reported vs {ex.wait_anchor_state_h:.1f} h slow at anchor).
 4. **Berth, anchor, berth sequences (possible split calls).** Several visits start with an anchor stop less than 6 h after a berth stop of the same ship (rule: anchor after berth = new visit), and one visit is followed by an anchor stop 5.8 h after leaving its berth. Whether these are one call or two is not decidable from the points.
 5. **Other:** silences inside long waits (has_gaps) did not change the times in the sampled visits; one visit is a 24-day stay at a berth (lay-up/repair type, outlier for berth_hours).
 
@@ -176,7 +188,7 @@ Files: `tables/manual_check_results.csv` (one row per visit), `tables/manual_che
 - The check uses the same zones and speed threshold as the visit algorithm, so it can show inconsistencies and missed waits but cannot validate waiting time against official records (there are none).
 - Only the track inside the visit window plus 12 h before and after was examined.
 """
-write_section("manual_check_ai", txt)
+write_section("visit_review", txt)
 pd.set_option("display.width", 220, "display.max_columns", 30, "display.max_colwidth", 70)
 print(summ.to_string(index=False))
 print(by_type)

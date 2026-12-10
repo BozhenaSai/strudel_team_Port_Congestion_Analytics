@@ -1,12 +1,12 @@
-"""Task 6 / Q2: what is the waiting time of ANCHORED visits associated with?
+"""Task 6 / Q2: what is the waiting time of visits that waited associated with?
 
-Population: ANCHORED visits only (wait_hours > 0), is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled.
+Population: WAITED visits only (wait_hours > 0), is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled.
 Factors: port, vessel type, length class, month, day of week, hour of arrival (hourly and 4-hour blocks).
 Day of week, hour and month are the arrival in the PORT'S LOCAL time (common.py).
 Scopes: ALL ports pooled, and each port separately (port is confounded with vessel type and length:
 HOU is mostly tankers, LA_LB has many large cargo ships).
 Variants: (a) all visits [headline], (c) max_gap_hours <= 6 [robustness].
-Groups with fewer than 30 anchored visits are dropped for that factor/scope (not tested, not drawn).
+Groups with fewer than 30 waited visits are dropped for that factor/scope (not tested, not drawn).
 
 Tests: Kruskal-Wallis, effect size epsilon squared = H (n + 1) / (n^2 - 1); post-hoc pairwise Mann-Whitney U with Holm correction
 inside each factor/scope; 95% percentile-bootstrap CIs for group medians (visit-level resampling).
@@ -21,7 +21,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.stats import kruskal
 
-from common import (MIN_ANCHORED, PORT_COLORS, ALL_COLOR, PORTS, VARIANTS, boot_ci, holm, load_visits, mannwhitney, save_fig,
+from common import (MIN_WAITED, PORT_COLORS, ALL_COLOR, PORTS, VARIANTS, boot_ci, holm, load_visits, mannwhitney, save_fig,
                     save_table, setup_matplotlib, variant)
 
 setup_matplotlib()
@@ -47,7 +47,7 @@ SCOPES = ["ALL"] + PORTS
 
 
 def prep(d: pd.DataFrame) -> pd.DataFrame:
-    a = d[d["anchored"]].copy()
+    a = d[d["waited"]].copy()
     a["length_class"] = pd.cut(a["length"], LEN_BINS, right=False, labels=LEN_LABELS)  # missing length -> NaN (dropped for this factor only)
     a["hour_block"] = pd.Categorical([BLOCKS[h // 4] for h in a["hour_local"]], BLOCKS)
     return a
@@ -67,7 +67,7 @@ for vname in ["a_all", "c_gap_le6"]:
                 continue
             S2 = S.dropna(subset=[col])
             groups = {g: S2.loc[S2[col] == g, "wait_hours"].values for g in order}
-            keep = {g: v for g, v in groups.items() if len(v) >= MIN_ANCHORED}
+            keep = {g: v for g, v in groups.items() if len(v) >= MIN_WAITED}
             dropped = [g for g in order if g not in keep]
             if len(keep) < 2:
                 continue
@@ -99,7 +99,7 @@ save_table(med, "q2_group_medians.csv")
 save_table(ph, "q2_posthoc.csv")
 
 pd.set_option("display.width", 250, "display.max_columns", 40, "display.max_rows", 500)
-print("=== Kruskal-Wallis, ANCHORED visits, variant (a) vs (c) ===")
+print("=== Kruskal-Wallis, WAITED visits, variant (a) vs (c) ===")
 w = kw.pivot_table(index=["scope", "factor"], columns="variant", values=["eps2", "p_holm_all_tests", "k_groups", "n"]).round(4)
 print(w.to_string())
 print("\ndropped groups (n<30):")
@@ -123,8 +123,8 @@ def factor_figure(fname: str, xlabel: str, fig_name: str, wide: bool = False) ->
         ax.set_xticks(range(len(order)), labels, rotation=90 if len(order) > 12 else 0, fontsize=8)
         ax.set_xlabel(xlabel)
         ax.set_ylim(bottom=0)
-    axes[0].set_ylabel("Median wait, ANCHORED visits (hours)")
-    fig.suptitle(f"Q2: wait at anchor by {xlabel.lower()} (points = median, bars = bootstrap 95% CI; groups with < {MIN_ANCHORED} visits omitted)  [variant (a)]", fontsize=11, y=1.04)
+    axes[0].set_ylabel("Median wait, visits that waited (hours)")
+    fig.suptitle(f"Q2: wait before berthing by {xlabel.lower()} (points = median, bars = bootstrap 95% CI; groups with < {MIN_WAITED} visits omitted)  [variant (a)]", fontsize=11, y=1.04)
     fig.tight_layout()
     save_fig(fig, fig_name)
     plt.close(fig)
@@ -146,8 +146,8 @@ for i, port in enumerate(PORTS):
 ax.set_xticks(range(3), PORTS)
 ax.set_xlim(-0.6, 2.6)
 ax.set_ylim(0, None)
-ax.set_ylabel("Median wait, ANCHORED visits (hours)")
-ax.set_title("Q2: wait at anchor by port [variant (a)]\n(points = median, bars = bootstrap 95% CI)", fontsize=10)
+ax.set_ylabel("Median wait, visits that waited (hours)")
+ax.set_title("Q2: wait before berthing by port [variant (a)]\n(points = median, bars = bootstrap 95% CI)", fontsize=10)
 save_fig(fig, "q2_port.png")
 plt.close(fig)
 
@@ -174,7 +174,7 @@ for x_, t in [(0.01, "negligible | weak"), (0.08, "weak | moderate"), (0.26, "mo
 ax.set_yticks(yt, yl)
 ax.invert_yaxis()
 ax.set_xlabel("Epsilon squared (Kruskal-Wallis effect size; dotted lines = 0.01 / 0.08 / 0.26)")
-ax.set_title("Q2: strength of association with wait at anchor (ANCHORED visits)\ncolour = scope (grey = all ports); solid = variant (a), hatched = variant (c)", fontsize=10)
+ax.set_title("Q2: strength of association with wait before berthing (visits that waited)\ncolour = scope (grey = all ports); solid = variant (a), hatched = variant (c)", fontsize=10)
 from matplotlib.patches import Patch
 ax.legend(handles=[Patch(color=ALL_COLOR, label="All ports")] + [Patch(color=PORT_COLORS[p], label=p) for p in PORTS], loc="lower right")
 save_fig(fig, "q2_effect_sizes.png")
@@ -255,19 +255,19 @@ hb = strongest("ALL", "hour_block")
 
 txt = f"""## Task 6 - Q2: what is waiting time associated with?
 
-**Population: ANCHORED visits only** (`wait_hours > 0`; {len(A_):,} visits in variant a, {len(prep(variant(df, 'c_gap_le6'))):,} in variant c), is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled. Month, day of week and hour are those of `arrival_ts` in the **port's local time** (for an anchored visit, the start of waiting).
-Scopes: all ports pooled, and each port alone (port is confounded with vessel type and length: the share of Cargo among anchored visits is {an.loc['LA_LB','cargo_share']*100:.0f}% in LA_LB, {an.loc['HOU','cargo_share']*100:.0f}% in HOU and {an.loc['NYNJ','cargo_share']*100:.0f}% in NYNJ).
-**Length classes** (AIS `length`, missing for {int(A_.length.isna().sum())} anchored visits, which are dropped for that factor only): <150, 150-199, 200-249, 250-299, >=300 m. Chosen from the data: the length distribution of anchored visits (median {A_.length.median():.0f} m, quartiles {A_.length.quantile(.25):.0f} / {A_.length.quantile(.75):.0f} m) is bimodal with a sharp peak at about 175-200 m and a second mode at about 225-250 m, a trough between them and a thin tail above 300 m ({(A_.length >= 300).sum()} visits);
+**Population: visits that waited only** (`wait_hours > 0`; {len(A_):,} visits in variant a, {len(prep(variant(df, 'c_gap_le6'))):,} in variant c), is_partial excluded, Cargo/Tanker, 2021 and 2024 pooled. Month, day of week and hour are those of `arrival_ts` in the **port's local time** (for a visit that waited, the start of waiting: at an anchorage or at sea).
+Scopes: all ports pooled, and each port alone (port is confounded with vessel type and length: the share of Cargo among waited visits is {an.loc['LA_LB','cargo_share']*100:.0f}% in LA_LB, {an.loc['HOU','cargo_share']*100:.0f}% in HOU and {an.loc['NYNJ','cargo_share']*100:.0f}% in NYNJ).
+**Length classes** (AIS `length`, missing for {int(A_.length.isna().sum())} waited visits, which are dropped for that factor only): <150, 150-199, 200-249, 250-299, >=300 m. Chosen from the data: the length distribution of waited visits (median {A_.length.median():.0f} m, quartiles {A_.length.quantile(.25):.0f} / {A_.length.quantile(.75):.0f} m) is bimodal with a sharp peak at about 175-190 m and a second mode at about 225-240 m (12.5 m histogram bins), a trough between them and a thin tail above 300 m ({(A_.length >= 300).sum()} visits);
 round 50 m edges keep the 175-200 m peak in one class, keep every class above 500 visits in the pooled data, and approximate common ship-size classes (not an exact mapping: AIS length is only a proxy for ship class).
 **Tests.** Kruskal-Wallis per factor and scope; effect size epsilon squared = H (n + 1) / (n^2 - 1) (rules of thumb: < 0.01 negligible, < 0.08 weak, < 0.26 moderate, above relatively strong); the Holm p-value in the table is Holm-adjusted across all {len(kw[kw.variant == 'a_all'])} Kruskal-Wallis tests of the variant; post-hoc = pairwise Mann-Whitney U with Holm correction within each factor and scope (rank-biserial r reported); group medians have 95% percentile-bootstrap CIs ({2000} resamples, fixed seed).
-Groups with fewer than {MIN_ANCHORED} visits are left out of that factor and scope.
-**All p-values and CIs treat visits as independent. Visits that are close in time are correlated (the same weather, queue or vessel), so they are too small / too narrow ("optimistic"). With 15,000 visits almost any difference is "significant", so the effect sizes matter more than the p-values.**
+Groups with fewer than {MIN_WAITED} visits are left out of that factor and scope.
+**All p-values and CIs treat visits as independent. Visits that are close in time are correlated (the same weather, queue or vessel), so they are too small / too narrow ("optimistic"). With {len(A_):,} visits almost any difference is "significant", so the effect sizes matter more than the p-values.**
 
-### Kruskal-Wallis and effect sizes - ANCHORED visits, variant (a) headline and (c) robustness
+### Kruskal-Wallis and effect sizes - WAITED visits, variant (a) headline and (c) robustness
 
 {kw_md}
 
-### Group medians (hours, 95% bootstrap CI) - ANCHORED visits, variant (a)
+### Group medians (hours, 95% bootstrap CI) - WAITED visits, variant (a)
 
 **Port** (all ports pooled)
 
@@ -311,23 +311,23 @@ Rows where the significance (Holm p < 0.05) or the effect-size class differs bet
 
 ### Answer to Q2 (plain language; associations, not causes)
 
-1. **Port is the factor most strongly associated with how long anchored ships wait**: median {M('ALL','port','LA_LB')['median']:.0f} h in LA_LB, {M('ALL','port','HOU')['median']:.0f} h in HOU and {M('ALL','port','NYNJ')['median']:.0f} h in NYNJ (epsilon squared {K('ALL','port').eps2:.3f}, {K('ALL','port').effect}; LA_LB vs NYNJ r = {pt_all.r_rb:.2f}).
+1. **Port is the factor most strongly associated with how long the ships that waited wait**: median {M('ALL','port','LA_LB')['median']:.0f} h in LA_LB, {M('ALL','port','HOU')['median']:.0f} h in HOU and {M('ALL','port','NYNJ')['median']:.0f} h in NYNJ (epsilon squared {K('ALL','port').eps2:.3f}, {K('ALL','port').effect}; LA_LB vs NYNJ r = {pt_all.r_rb:.2f}).
 2. **Bigger ships wait longer, most clearly in LA_LB.** In LA_LB the median rises from {M('LA_LB','length_class','<150 m')['median']:.0f} h for ships under 150 m to {M('LA_LB','length_class','>=300 m')['median']:.0f} h for ships of 300 m or more (epsilon squared {K('LA_LB','length_class').eps2:.2f}, {K('LA_LB','length_class').effect}; largest contrast r = {abs(lens.r_rb):.2f}).
-   In HOU the same direction is weak ({M('HOU','length_class','<150 m')['median']:.0f} -> {M('HOU','length_class','>=300 m')['median']:.0f} h, epsilon squared {K('HOU','length_class').eps2:.3f}); in NYNJ only three classes have enough visits ({M('NYNJ','length_class','<150 m')['median']:.0f} h under 150 m vs {M('NYNJ','length_class','200-249 m')['median']:.0f} h at 200-249 m, epsilon squared {K('NYNJ','length_class').eps2:.3f}). The visit table cannot say why (for example berth or channel restrictions for large ships, or ship type).
+   In HOU the same direction is {K('HOU','length_class').effect} ({M('HOU','length_class','<150 m')['median']:.0f} -> {M('HOU','length_class','>=300 m')['median']:.0f} h, epsilon squared {K('HOU','length_class').eps2:.3f}); in NYNJ the length classes do not differ ({M('NYNJ','length_class','<150 m')['median']:.0f} h under 150 m vs {M('NYNJ','length_class','>=300 m')['median']:.0f} h at 300 m or more, epsilon squared {K('NYNJ','length_class').eps2:.3f}; no pair significant after Holm). The visit table cannot say why (for example berth or channel restrictions for large ships, or ship type).
 3. **Cargo vs Tanker is not associated with the wait when all ports are pooled** (medians {M('ALL','vessel_type','Cargo')['median']:.1f} vs {M('ALL','vessel_type','Tanker')['median']:.1f} h, epsilon squared {K('ALL','vessel_type').eps2:.4f}, negligible). In LA_LB cargo ships wait longer ({M('LA_LB','vessel_type','Cargo')['median']:.0f} vs {M('LA_LB','vessel_type','Tanker')['median']:.0f} h, epsilon squared {K('LA_LB','vessel_type').eps2:.3f}, weak), but LA_LB cargo ships are also larger (median length {lenv['Cargo']:.0f} m vs {lenv['Tanker']:.0f} m for tankers), so type and size are mixed up and were not separated here.
 4. **Month: a weak association, mostly in LA_LB** (epsilon squared {K('LA_LB','month').eps2:.3f}; median {M('LA_LB','month',8)['median']:.0f} h for August vs {M('LA_LB','month',12)['median']:.0f} h for December), which is consistent with the August 2021 queue peak seen in Q1 (years are pooled here, so month and year are mixed; see Q3 for same-month comparisons). In HOU and when all ports are pooled the month effect is negligible ({K('HOU','month').eps2:.3f} and {K('ALL','month').eps2:.3f}).
 5. **Day of week is not associated with the wait** (epsilon squared <= {kw[(kw.variant == 'a_all') & (kw.factor == 'day_of_week')].eps2.max():.3f} in every scope; no pair significant after Holm).
 6. **Hour of arrival: negligible to weak.** Pooled epsilon squared is {K('ALL','hour').eps2:.3f} (24 groups) / {K('ALL','hour_block').eps2:.3f} (4-hour blocks). Ships arriving at 16-19 h local time waited a little longer than those arriving at 08-11 h ({M('ALL','hour_block','16-19')['median']:.1f} vs {M('ALL','hour_block','08-11')['median']:.1f} h; r = {abs(hb.r_rb):.2f}), a small difference. LA_LB and NYNJ hourly estimates are very noisy.
-7. **Robustness:** the epsilon-squared values of variants (a) and (c) differ by at most {(kt.eps2_a - kt.eps2_c).abs().max():.3f} in any of the {len(kt)} factor/scope rows, and the only row whose significance changes is the negligible pooled vessel-type effect (see the (a) vs (c) section).
+7. **Robustness:** the epsilon-squared values of variants (a) and (c) differ by at most {(kt.eps2_a - kt.eps2_c).abs().max():.3f} in any of the {len(kt)} factor/scope rows, and the rows whose significance or effect class changes are: {chg_txt}.
 
 ### Limitations (Q2)
 
 - Associations only: factors are analysed one at a time (marginally), not jointly; port, vessel type, length and year are related to each other. Only the within-port scopes partly separate them. No adjustment, no causal claims.
 - The p-values and bootstrap intervals are optimistic because the visits are autocorrelated (see above); "significant" mostly means "n is large". Judge by effect size and by the group medians.
 - Waiting time is estimated from GPS; there are no official timestamps. Container ships and bulk carriers cannot be separated; length is only a proxy for ship class; HOU includes Texas City, Galveston and Freeport.
-- Anchored visits only: the share of ships that anchored at all (the other half of "does a ship wait") is not modelled here.
-- Hour and weekday are of the *arrival at anchor* in local time, not of the berthing; daylight-saving shifts are handled by the time-zone conversion.
-- NYNJ has few anchored visits ({int(an.loc['NYNJ','n'])}); its hourly and length results rest on very few groups and are weak.
+- Only visits that waited are analysed: the share of ships that waited at all (the other half of "does a ship wait") is not modelled here. `wait_hours` includes the trip from the waiting place to the berth (median 1-5 h).
+- Hour and weekday are of the *start of the wait* (arrival_ts) in local time, not of the berthing; daylight-saving shifts are handled by the time-zone conversion.
+- NYNJ has the fewest visits that waited ({int(an.loc['NYNJ','n']):,}); its hourly and length estimates are noisy.
 """
 write_section("task6_q2", txt)
 print("section task6_q2 written")

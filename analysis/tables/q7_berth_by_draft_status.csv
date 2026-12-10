@@ -1,10 +1,10 @@
 port_area,status,n,median_berth_h
-HOU,decreased,1853,49.76
-HOU,increased,5427,47.96
-HOU,no clear change,11738,39.19
-LA_LB,decreased,1780,63.89
-LA_LB,increased,335,55.79
-LA_LB,no clear change,4568,47.11
-NYNJ,decreased,1681,38.94
-NYNJ,increased,359,35.56
-NYNJ,no clear change,5052,28.51
+HOU,decreased,1869,49.76
+HOU,increased,5437,47.82
+HOU,no clear change,11263,40.14
+LA_LB,decreased,1797,63.45
+LA_LB,increased,339,56.14
+LA_LB,no clear change,4510,47.51
+NYNJ,decreased,1717,38.86
+NYNJ,increased,355,35.36
+NYNJ,no clear change,4792,29.69
