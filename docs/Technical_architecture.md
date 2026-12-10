@@ -5,7 +5,7 @@ The sections about `ingestion/` and `visits/` follow the code and `visits/ALGORI
 ## 1. Purpose
 
 The system rebuilds port visits of cargo ships and tankers from public NOAA AIS positions (Los Angeles / Long Beach,
-Houston, New York / New Jersey; 2021 and 2024), measures how long ships wait at anchor before berthing, and makes
+Houston, New York / New Jersey; 2021 and 2024), measures how long ships wait (at anchor or at sea outside the zones) before berthing, and makes
 the result available for analysis, a prediction model and a dashboard. AIS gives one position about every three
 minutes per ship; arrival, waiting and berthing are not recorded, they are reconstructed.
 
@@ -20,7 +20,7 @@ flowchart LR
     ZON["zones/ polygons<br/>+ NOAA anchorages"] --> DZ[("gold.dim_zone<br/>91 zones")]
     SIL -->|"cargo and tanker only<br/>H3 join + st_contains"| ZP[("silver_ais_zoned<br/>zone_id per point")]
     DZ --> ZP
-    ZP -->|"states, stops, visits<br/>window functions"| FCT[("gold.fct_port_visit<br/>35,332 visits")]
+    ZP -->|"states, stops, visits<br/>window functions"| FCT[("gold.fct_port_visit<br/>33,962 visits")]
     SIL -->|"SCD Type 2<br/>MERGE per month"| DV[("gold.dim_vessel<br/>42,224 versions")]
     FCT --> AN["analysis/<br/>SQL connector, SELECT only<br/>report, slides"]
     DV --> AN
@@ -34,7 +34,7 @@ flowchart LR
 | silver | `silver_ais`, `silver_ais_quarantine`, `silver_dq_report` | clean point; rejected rows with reason; counts per rule | `ingestion/02_silver` |
 | gold (dimensions) | `dim_zone`, `dim_vessel_type`, `dim_nav_status`, `dim_date` | 62 anchorages + 29 port polygons | `ingestion/03_zones_and_dimensions` |
 | silver | `silver_ais_zoned` | point with `zone_id`, `zone_type` (about 99 M rows) | `visits/04_zone_points` |
-| gold | `fct_port_visit` | one row per visit, key `visit_id` | `visits/05_port_visits` |
+| gold | `fct_port_visit` | one row per visit, key `visit_id` (33,962 visits; vessels under 50 m excluded); the table before the reliability fixes is kept as `fct_port_visit_before_review` (35,332 visits) | `visits/05_port_visits` |
 | gold | `dim_vessel` | one row per version of a ship (9,387 ships) | `visits/06_dim_vessel` |
 
 All tables live in Unity Catalog `ships` (schemas `bronze`, `silver`, `gold`); names are defined in
@@ -42,11 +42,11 @@ All tables live in Unity Catalog `ships` (schemas `bronze`, `silver`, `gold`); n
 
 ## 3. How a visit is reconstructed (short)
 
-A point is `anchor` (in an anchorage, speed at most 1 kn), `berth` (in a port polygon, at most 1 kn) or `move`.
-Consecutive points of the same state form runs; stationary runs closer than 120 minutes are merged; anchor stops
-shorter than 60 minutes and berth stops shorter than 120 minutes are dropped. Stops are chained into a visit (a new
+A point is `anchor` (in an anchorage, speed at most 1 kn), `berth` (in a port polygon, at most 1 kn), `outside` (at most 1 kn, in no zone and away from the harbour: waiting at sea) or `move`.
+Consecutive points of the same state form runs; stationary runs closer than 120 minutes are merged; waiting stops (anchor or outside)
+shorter than 60 minutes and berth stops shorter than 120 minutes are dropped. Vessels shorter than 50 m are removed. Stops are chained into a visit (a new
 visit after a gap of more than 12 hours or when an anchor stop follows a berth stop); a visit needs at least one
-berth stop. `wait_hours = berth_ts - arrival_ts`. Thresholds and the full algorithm are in `visits/ALGORITHM.md`
+berth stop. `wait_hours = berth_ts - arrival_ts` (it runs to the berth, so it includes the trip from the waiting place to the berth). Extra columns split it: `wait_anchorage_hours`, `wait_outside_hours`, `n_outside_stops`, `waiting_area` (`none`/`anchorage`/`outside`/`both`) and `hours_since_prev_visit` (flags possible split calls; neighbouring visits are not merged). Thresholds and the full algorithm are in `visits/ALGORITHM.md`
 and `visits/visit_sql.py`. Points are matched to zones with H3 cells (resolution 9) and an exact `st_contains` test
 only on candidates, which avoids a cross join of tens of millions of points with the polygons.
 
@@ -99,14 +99,14 @@ runs and stops without a per-point Python function, so the work stays inside Spa
 
 The prediction moment is `arrival_ts`. Columns that are only known later must not be features: `berth_ts`,
 `departure_ts`, `berth_hours`, `draft_after`, `n_berth_stops`, `berth_zone_id`, `has_gaps`, `max_gap_hours`
-(Role B's notes). Queue features must use only visits with an earlier `arrival_ts`. The analysis found that waits
-outside the anchorage zones are not counted and that vessels shorter than 50 m create fake visits
-(`analysis/tables/errors_for_role_B.csv`); these affect training labels too.
+(Role B's notes). Queue features must use only visits with an earlier `arrival_ts`. The reliability check of the visits (`analysis/results_Q2_Q3.md`) led to counting waits at sea and removing vessels under 50 m; the model and the dashboard must use the rebuilt table. A wait is `wait_hours > 0`, not "has an anchorage zone" (`anchorage_zone_id` is empty for waits at sea only).
 
 ## 7. Known limitations
 
 - Times are GPS estimates; there are no official timestamps to validate against.
 - In late 2021 the Los Angeles queue moved far offshore, so 2021 waits in LA_LB are underestimated (Role B).
-- Waiting outside all zones is not counted; short vessels (under 50 m) pass the cargo/tanker type filter
-  (reliability check in `analysis/results_Q2_Q3.md`).
+- Waiting at sea is counted only within about 30 nm of each port, and waiting inside the harbour but outside an official
+  anchorage is not counted (`visits/ALGORITHM.md`).
+- Possible split calls (a ship leaves a berth and waits again a few hours later) are flagged by `hours_since_prev_visit`, not merged.
+- Draft is not comparable between 2021 and 2024: in the raw NOAA data a ship reports one draft per month in 75% of cases in 2021 and 24% in 2024 (Role B).
 - Cargo and tanker only; container ships and bulk carriers cannot be separated.

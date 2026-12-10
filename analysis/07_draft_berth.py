@@ -1,6 +1,6 @@
 """Task 7 (short): draft_before vs draft_after, and berth_hours vs vessel length.
 
-Population: ALL visits (anchored or not) with the stated field(s) present; is_partial excluded, Cargo/Tanker.
+Population: ALL visits (waited or not) with the stated field(s) present; is_partial excluded, Cargo/Tanker.
 berth_hours is the WINSORIZED value berth_hours_w (cap = 99th percentile, see common.py). Rank statistics (Spearman, medians) do not
 depend on the cap; it matters only for means.
 Draft status (my choice of threshold, stated in the report): draft_after - draft_before < -0.5 m = "draft decreased" (cargo discharged),
@@ -12,7 +12,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr, wilcoxon
 
-from common import (MIN_ANCHORED, PORT_COLORS, PORTS, YEARS, boot_ci, load_visits, save_fig, save_table, setup_matplotlib, variant,
+from common import (MIN_WAITED, PORT_COLORS, PORTS, YEARS, boot_ci, load_visits, save_fig, save_table, setup_matplotlib, variant,
                     write_section)
 
 setup_matplotlib()
@@ -70,7 +70,7 @@ for scope in ["ALL"] + PORTS:
     g = B if scope == "ALL" else B[B.port_area == scope]
     for lc in LEN_LABELS:
         x = g[g.length_class == lc].berth_hours_w.values
-        if len(x) >= MIN_ANCHORED:
+        if len(x) >= MIN_WAITED:
             lo, hi = boot_ci(x, "median")
             mrow.append(dict(scope=scope, length_class=lc, n=len(x), median_berth_h=np.median(x), ci_lo=lo, ci_hi=hi,
                              median_berth_untrimmed=g[g.length_class == lc].berth_hours.median()))
@@ -123,7 +123,7 @@ for k, port in enumerate(PORTS):
         xs, ms, los, his = [], [], [], []
         for i, lc in enumerate(LEN_LABELS):
             x = g[(g.length_class == lc) & (g.vessel_type == vt)].berth_hours_w.values
-            if len(x) >= MIN_ANCHORED:
+            if len(x) >= MIN_WAITED:
                 lo, hi = boot_ci(x, "median")
                 xs.append(i); ms.append(np.median(x)); los.append(lo); his.append(hi)
         ax.errorbar(xs, ms, yerr=[np.array(ms) - los, np.array(his) - ms], fmt=mk + ls, color=c, capsize=3, ms=6, mfc=c if vt == "Cargo" else "white", label=vt)
@@ -166,7 +166,7 @@ medb = D.groupby("year").draft_before.median()
 big = df[(df.port_area == "LA_LB") & (df.length >= 300)]
 txt = f"""## Task 7 - Draft and berth (short version)
 
-**Population: ALL visits (anchored or not)** that have the stated fields; is_partial excluded, Cargo/Tanker. Berth time = `berth_hours_w` (winsorized at the 99th percentile, {df.attrs['berth_cap_hours']:.0f} h); medians and Spearman correlations do not depend on the cap.
+**Population: ALL visits (waited or not)** that have the stated fields; is_partial excluded, Cargo/Tanker. Berth time = `berth_hours_w` (winsorized at the 99th percentile, {df.attrs['berth_cap_hours']:.0f} h); medians and Spearman correlations do not depend on the cap.
 
 ### Draft before vs after: how many visits have both?
 
@@ -185,7 +185,7 @@ Status uses my threshold of 0.5 m (sensitivity: the 1 m version is in `tables/q7
 {dr_md.to_markdown(index=False)}
 
 **Warning - the two years are not comparable for draft.** In 2021 {eq[2021]:.0f}% of the visits have exactly the same draft before and after, in 2024 only {eq[2024]:.0f}%, and the median `draft_before` is {medb[2021]:.1f} m in 2021 vs {medb[2024]:.1f} m in 2024. The share of visits with a clear draft change is several times higher in 2024 in every port and type.
-This looks like a difference in how the draft is reported or processed between the 2021 and 2024 source data, not a real difference in cargo operations. One possible mechanism: visits/ALGORITHM.md says that missing static values are filled with the last known value in `dim_vessel`, which would make draft_before equal draft_after more often wherever the crew updates the draft less often. It should be checked with Role A/B before any loaded/unloaded analysis across years.
+Role B traced this to the raw NOAA data (`visits/ALGORITHM.md`, section 6, and `visits/REVIEW_FIXES.md`): in 2021 a ship reports one draft for a whole month in 75% of cases, in 2024 in only 24% of cases (median draft 11.8 m against 9.1 m), already in `bronze_ais`. Draft changes in 2021 are therefore under-reported, and **draft and draft change are not comparable between the two years**. This is a property of the source data, not a real difference in cargo operations, and it is not corrected here; the numbers for each year are descriptive only. These figures of Role B were not recomputed in this analysis.
 
 Overall, {allp.get('decreased', 0):.1f}% of the {len(D):,} visits show a draft decrease, {allp.get('increased', 0):.1f}% an increase and {allp.get('no clear change', 0):.1f}% no clear change; {(D.delta == 0).mean() * 100:.1f}% have exactly the same draft before and after.
 
@@ -209,13 +209,14 @@ Figures: `figures/q7_draft_change.png` (histogram of the draft change by port, v
 
 1. **Draft is available for about {len(D) / len(d) * 100:.0f}% of the visits** ({tot.loc[tot.year == 2021, 'share_%'].iloc[0]}% in 2021, {tot.loc[tot.year == 2024, 'share_%'].iloc[0]}% in 2024), so any loaded/unloaded analysis covers only that part and the 2021 sample is somewhat smaller.
 2. **The draft change is not usable across years** (see the warning: {eq[2021]:.0f}% unchanged in 2021 vs {eq[2024]:.0f}% in 2024). Within 2024 the pattern is {'consistent' if row('LA_LB','Cargo','2024').pct_decreased > row('LA_LB','Cargo','2024').pct_increased else 'not consistent'} with ships unloading in LA_LB (cargo: {row('LA_LB','Cargo','2024').pct_decreased:.0f}% decreased vs {row('LA_LB','Cargo','2024').pct_increased:.0f}% increased) and loading in HOU (tankers: {row('HOU','Tanker','2024').pct_increased:.0f}% increased vs {row('HOU','Tanker','2024').pct_decreased:.0f}% decreased); this is an interpretation, not a verified cargo status. In 2021 most visits show no change at all.
-3. **Longer ships spend longer at berth**: Spearman rho {sp('ALL').spearman_rho:.2f} for all ports, {sp('LA_LB').spearman_rho:.2f} in LA_LB, {sp('HOU').spearman_rho:.2f} in HOU, {sp('NYNJ').spearman_rho:.2f} in NYNJ (variant c: {sp('ALL', 'c_gap_le6').spearman_rho:.2f} overall). The association is {'weak' if abs(sp('ALL').spearman_rho) < 0.3 else 'moderate'} and port-dependent (see the medians by length class); it does not tell which of size, ship type or cargo operation is behind it. **Surprising value to check:** in LA_LB ships of 300 m or more (n = {len(big):,}; {(big.vessel_type == 'Cargo').mean() * 100:.0f}% cargo) have a median berth time of {big.berth_hours.median():.0f} h ({big.berth_hours.median() / 24:.1f} days) and {(big.n_berth_stops == 1).mean() * 100:.0f}% of them have a single berth stop, so it is not caused by several stops; it should be looked at in the reliability check (is the berth zone catching ships that are still working elsewhere, or really long stays?).
+3. **Longer ships spend longer at berth**: Spearman rho {sp('ALL').spearman_rho:.2f} for all ports, {sp('LA_LB').spearman_rho:.2f} in LA_LB, {sp('HOU').spearman_rho:.2f} in HOU, {sp('NYNJ').spearman_rho:.2f} in NYNJ (variant c: {sp('ALL', 'c_gap_le6').spearman_rho:.2f} overall). The association is {'weak' if abs(sp('ALL').spearman_rho) < 0.3 else 'moderate'} and port-dependent (see the medians by length class); it does not tell which of size, ship type or cargo operation is behind it. **Surprising value to check:** in LA_LB ships of 300 m or more (n = {len(big):,}; {(big.vessel_type == 'Cargo').mean() * 100:.0f}% cargo) have a median berth time of {big.berth_hours.median():.0f} h ({big.berth_hours.median() / 24:.1f} days) and {(big.n_berth_stops == 1).mean() * 100:.0f}% of them have a single berth stop, so it is not caused by several stops; it was not examined in the reliability check of 30 visits (is the berth zone catching ships that are still working elsewhere, or really long stays?).
 
 ### Limitations (Task 7)
 
+- Draft is not comparable between 2021 and 2024 (source data, see the warning above); any difference between the years in draft or draft change is not evidence about cargo operations.
 - Draft is crew-entered, often not updated and missing for part of the visits; "loaded / unloaded" is inferred from a change of at least 0.5 m and is not a verified cargo status. Which direction counts as loading depends on whether the port is an import or export port for that cargo.
 - `berth_hours` is the total time of the berth stops (visits/ALGORITHM.md; shifting between berths is not counted), so lay-ups and repairs are included; winsorizing at the 99th percentile limits but does not remove their influence on means.
-- Container ships and bulk carriers cannot be separated; HOU includes Texas City, Galveston and Freeport; length is AIS-reported (missing for 1.5% of visits).
+- Container ships and bulk carriers cannot be separated; HOU includes Texas City, Galveston and Freeport; length is AIS-reported (missing for {df.length.isna().mean() * 100:.1f}% of visits).
 - Correlations and group medians are marginal associations; visits are not independent (same vessel returns, same weeks), so intervals are optimistic.
 """
 write_section("task7_draft_berth", txt)

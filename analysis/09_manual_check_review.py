@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from shapely import wkt
 
-from common import DATA_DIR, FIG_DIR, TABLE_DIR, PORTS, load_visits, save_table, setup_matplotlib
+from common import BEFORE_REVIEW_PATH, DATA_DIR, FIG_DIR, TABLE_DIR, PORTS, load_visits_before_review, save_table, setup_matplotlib
 
 setup_matplotlib()
 PTS_DIR = DATA_DIR / "manual_check_points"
@@ -35,7 +35,7 @@ PAD_H = 12      # hours of track before arrival / after departure
 # ---------------------------------------------------------------------------
 def select_visits() -> pd.DataFrame:
     s = pd.read_csv(TABLE_DIR / "manual_check_sample.csv")
-    full = load_visits().set_index("visit_id")
+    full = load_visits_before_review().set_index("visit_id")  # the reviewed visit_ids belong to the table before the fixes
     s = s.join(full[["mmsi", "vessel_name", "vessel_type", "anchored", "n_anchor_stops", "n_berth_stops", "max_gap_hours", "berth_zone_id", "year", "length"]], on="visit_id")
     for c in ["arrival_ts", "berth_ts", "departure_ts"]:
         s[c] = pd.to_datetime(s[c].str.replace(" UTC", ""), utc=True)
@@ -85,7 +85,7 @@ def load_points(visit_id: str) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # 3. Automatic checks and provisional verdict
 # ---------------------------------------------------------------------------
-ALL_VISITS = pd.read_parquet(DATA_DIR / "fct_port_visit.parquet", columns=["visit_id", "mmsi", "port_area", "arrival_ts", "departure_ts", "is_partial"])
+ALL_VISITS = pd.read_parquet(BEFORE_REVIEW_PATH, columns=["visit_id", "mmsi", "port_area", "arrival_ts", "departure_ts", "is_partial"])
 
 
 def hours(td) -> float:

@@ -5,7 +5,7 @@ Usage in any script or notebook (run from the repo root or from analysis/):
     from common import load_visits, variant, population, PORT_COLORS
     df = load_visits()                  # prepared analysis dataset, see rules below
     d  = variant(df, "b_no_gaps")       # sensitivity variant
-    a  = population(d, "anchored")      # only visits that anchored
+    a  = population(d, "waited")        # only visits that waited (wait_hours > 0)
 
 Every rule applied to the raw fct_port_visit table is documented where it is applied.
 Counts after each rule are stored in ``df.attrs["funnel"]``.
@@ -43,6 +43,10 @@ PORT_LABELS = {"LA_LB": "Los Angeles / Long Beach", "HOU": "Houston (incl. Texas
 # Winsorizing level for berth_hours (see load_visits for the justification).
 BERTH_CAP_PERCENTILE = 0.99
 
+# The table before the reliability fixes (kept by Role B as ships.gold.fct_port_visit_before_review). Used only for the
+# before/after comparison (13_before_after.py) and to reproduce the review sample (08-11).
+BEFORE_REVIEW_PATH = DATA_DIR / "fct_port_visit_before_review.parquet"
+
 # Gap-handling sensitivity variants: name -> (label, filter function on the prepared frame).
 VARIANTS = {
     "a_all": ("(a) all visits", lambda d: d),
@@ -62,14 +66,16 @@ def load_visits(path: Path | None = None, drop_partial: bool = True) -> pd.DataF
          on 1 Jan or end on 31 Dec of a loaded year: the true arrival / departure is unknown, so
          wait_hours / berth_hours are truncated).  Set drop_partial=False only to reproduce raw numbers.
       2. vessel_type in (Cargo, Tanker). (The table already only contains these; the filter is kept
-         as a guard so the rule stays explicit.)
+         as a guard so the rule stays explicit.) Vessels shorter than 50 m are no longer in the table (Role B removed
+         them after the reliability check), so there is no separate small-vessel filter or sensitivity here.
       3. Calendar year = year of arrival_ts in UTC (not local time), so that no visit lands in 2020/2025.
     Derived columns:
       * arrival_local / berth_local   : tz-aware local time of the port (see PORT_TZ).
         hour_local, dow_local (0 = Monday), month : taken from arrival_local. NOTE: ``month`` is the
         local-time calendar month of arrival; ``year`` stays the UTC year.
-      * anchored (bool)               : visit waited at anchor = wait_hours > 0 OR anchorage_zone_id notna.
-        (In the data the two definitions coincide exactly; both are used anyway.)
+      * waited (bool)                 : the visit waited before berthing = wait_hours > 0. Since the fix after the
+        reliability check a wait can be at an anchorage, at sea outside every zone, or both (column waiting_area);
+        anchorage_zone_id is NULL for ships that waited only at sea, so it must NOT be used to mean "waited".
       * berth_hours                   : UNTRIMMED value, unchanged.
       * berth_hours_w                 : berth_hours capped (winsorized) at the BERTH_CAP_PERCENTILE
         (99th) percentile of the prepared dataset, pooled over ports and years.
@@ -94,7 +100,7 @@ def load_visits(path: Path | None = None, drop_partial: bool = True) -> pd.DataF
     df = df.copy()
 
     df["year"] = df["arrival_ts"].dt.year
-    df["anchored"] = (df["wait_hours"] > 0) | df["anchorage_zone_id"].notna()
+    df["waited"] = df["wait_hours"] > 0
 
     # Local time per port (vectorised per port because the zone differs by port).
     # A single column cannot hold several time zones, so *_local is the naive local wall-clock time
@@ -117,6 +123,26 @@ def load_visits(path: Path | None = None, drop_partial: bool = True) -> pd.DataF
     return df.reset_index(drop=True)
 
 
+def load_visits_before_review() -> pd.DataFrame:
+    """The OLD table (before the reliability fixes), prepared with the same rules. Only for the before/after comparison
+    and for reproducing the review sample (scripts 08-11), which was drawn from and checked against this table.
+    ``anchored`` is the old definition (wait_hours > 0 or anchorage_zone_id notna; identical on the old table)."""
+    d = load_visits(BEFORE_REVIEW_PATH)
+    d["anchored"] = d["waited"] | d["anchorage_zone_id"].notna()
+    return d
+
+
+def reliability_sentence() -> str:
+    """THE one reliability sentence used in the report, the results files, the README and the slides (numbers from
+    tables/manual_check_summary.csv, written by 10_manual_check_compile.py). It states the check on the OLD table and what happened since."""
+    s = pd.read_csv(TABLE_DIR / "manual_check_summary.csv")
+    f = s[(s["scope"] == "ALL") & s["basis"].str.startswith("final")].iloc[0]
+    return (f"Reliability check: {int(f['n'])} visits sampled from the earlier version of the visit table were reviewed on maps with automatic checks "
+            f"(AI-assisted review, not confirmed by a human): {int(f['correct'])} correct, {int(f['roughly_correct'])} roughly correct and {int(f['error'])} errors in that version "
+            "(the sample over-represents rare visit types, so the shares describe these 30 visits only); the check led Role B to count waiting at sea and to remove vessels "
+            "under 50 m, so all numbers here come from the rebuilt table, in which split calls (flagged, not merged) and the comparability of draft between the years remain open.")
+
+
 def load_dim_vessel(path: Path | None = None) -> pd.DataFrame:
     """dim_vessel (SCD2). One row per vessel *version*; is_current marks the latest one."""
     return pd.read_parquet(path or DATA_DIR / "dim_vessel.parquet")
@@ -128,12 +154,12 @@ def variant(df: pd.DataFrame, name: str) -> pd.DataFrame:
 
 
 def population(df: pd.DataFrame, which: str) -> pd.DataFrame:
-    """'all' = all visits (wait_hours >= 0, most are 0: ships went straight to berth);
-    'anchored' = only visits that waited at anchor (wait_hours > 0 or anchorage_zone_id notna)."""
+    """'all' = all visits (wait_hours >= 0; 0 = went straight to berth);
+    'waited' = only visits that waited (wait_hours > 0: at an anchorage, at sea outside the zones, or both)."""
     if which == "all":
         return df
-    if which == "anchored":
-        return df[df["anchored"]]
+    if which == "waited":
+        return df[df["waited"]]
     raise ValueError(which)
 
 
@@ -172,14 +198,14 @@ def save_table(df: pd.DataFrame, name: str) -> Path:
 # ---------------------------------------------------------------------------
 SEED = 20241210          # fixed seed for every bootstrap / random sample
 N_BOOT = 2000            # bootstrap resamples
-MIN_ANCHORED = 30        # months / groups with fewer anchored visits are flagged and not interpreted
+MIN_WAITED = 30          # months / groups with fewer visits that waited are flagged and not interpreted
 
 # statistic name -> function of a 2-D array (rows = bootstrap resamples), applied along axis 1
 BOOT_STATS = {
     "median": lambda a: np.median(a, axis=1),
     "p90": lambda a: np.quantile(a, 0.9, axis=1),
     "share_gt24h": lambda a: (a > 24).mean(axis=1),
-    "share_anchored": lambda a: (a > 0).mean(axis=1),
+    "share_waited": lambda a: (a > 0).mean(axis=1),
     "mean": lambda a: a.mean(axis=1),
 }
 

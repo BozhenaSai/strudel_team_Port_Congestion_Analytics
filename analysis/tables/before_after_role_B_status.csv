@@ -1,0 +1,15 @@
+visit_id,issue_type,outcome,checked_against_table,table_says
+NYNJ-477213800-202110062210,missed_wait_outside_zones,resolved,True,"new wait 77.8 h, of which 73.4 h at sea"
+NYNJ-219490000-202403171200,missed_wait_outside_zones,resolved,True,"new wait 62.8 h, of which 58.6 h at sea"
+NYNJ-368013820-202105212206,small_harbour_vessel,resolved,True,not in rebuilt table
+NYNJ-367065790-202107031417,small_harbour_vessel,resolved,True,not in rebuilt table
+NYNJ-367393330-202111071315,small_harbour_vessel,resolved,True,not in rebuilt table
+NYNJ-249329000-202101130501,wait_includes_non_waiting_time_and_split_call,partly resolved (wait split into columns; possible split call only flagged),True,"14.1 h at anchor, 3.9 h at sea, hours_since_prev_visit 1.8 h"
+HOU-219153000-202104030827,wait_includes_transit,resolved by new columns (definition kept),True,"3.9 h at anchor of 8.3 h wait, so 4.4 h is the trip to the berth"
+HOU-259645000-202403052302,missed_wait_outside_zones,resolved,True,"new wait 16.9 h, of which 6.3 h at sea"
+NYNJ-538006893-202108011353,missed_wait_outside_zones,resolved,True,"new wait 5.8 h, of which 2.7 h at sea"
+HOU-371732000-202102040551,neighbour_visit_regrouping,"open (flagged, not merged)",True,hours_since_prev_visit 1.9 h
+HOU-257514000-202106070522,neighbour_visit_regrouping,"open (flagged, not merged)",True,hours_since_prev_visit 4.2 h
+HOU-354617000-202110030535,neighbour_visit_regrouping,"open (flagged, not merged)",True,next visit of the ship has hours_since_prev_visit 5.8 h
+HOU-372905000-202104280932,wait_includes_transit,resolved by new columns (definition kept),True,"26.7 h at anchor of 33.2 h wait, so 6.5 h is the trip to the berth"
+HOU-538005955-202107132320,wait_includes_transit,resolved by new columns (definition kept),True,"17.2 h at anchor of 20.1 h wait, so 2.9 h is the trip to the berth"

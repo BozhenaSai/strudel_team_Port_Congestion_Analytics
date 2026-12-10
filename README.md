@@ -2,7 +2,7 @@
  
 Team Shtrudel. Big Data final project (Track 1). We rebuild port visits of ships from
 NOAA AIS positions in three U.S. port areas (Los Angeles / Long Beach, Houston, New York /
-New Jersey), measure how long ships wait at anchor, compare the 2021 congestion crisis
+New Jersey), measure how long ships wait before berthing, compare the 2021 congestion crisis
 with 2024, and predict the wait on arrival.
 
 ## Repository layout
@@ -97,16 +97,16 @@ Rules and thresholds are in `ingestion/pipeline.py` (section 2) and `ingestion/c
  
 ## Analysis
 
-`analysis/` answers three questions from `ships.gold.fct_port_visit` (35,332 visits, 2021 and 2024):
-**Q1** how long do ships wait at anchor and how does the queue behave; **Q2** what is waiting associated with
+`analysis/` answers three questions from `ships.gold.fct_port_visit` (33,962 visits, 2021 and 2024):
+**Q1** how long do ships wait before berthing (at anchor or at sea outside the zones) and how does the queue behave; **Q2** what is waiting associated with
 (port, vessel type, length, month, weekday, hour); **Q3** is the same calendar period different in 2021 and 2024.
 Rules used everywhere: `is_partial` visits are excluded, the headline uses all visits, `max_gap_hours <= 6` is the
 robustness check, results are *associations*, not causes. Every table says whether it covers all visits or only
-anchored visits (`wait_hours > 0`).
+visits that waited (`wait_hours > 0`).
 
 | Output | File |
 |---|---|
-| Report (2-5 pages, also as `.pdf` and `.docx`) | `analysis/Analysis_report.md` |
+| Report (2-5 pages) | `analysis/Analysis_report.md` |
 | Detailed results with tables and limitations | `analysis/results_Q1.md`, `analysis/results_Q2_Q3.md` |
 | Slides for the presentation (5 slides with speaker notes) | `analysis/slides_role_C.pptx` |
 | Tables and figures | `analysis/tables/`, `analysis/figures/` |
@@ -119,17 +119,18 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export DATABRICKS_HOST=...  DATABRICKS_HTTP_PATH=...  DATABRICKS_TOKEN=...   # only for steps 01 and 09
 cd analysis
-python 01_export_data.py            # SELECT-only export of fct_port_visit and dim_vessel to analysis/data/ (git-ignored)
+python 01_export_data.py            # SELECT-only export of fct_port_visit, fct_port_visit_before_review and dim_vessel to analysis/data/ (git-ignored)
 python 02_q1_wait_distribution.py   # Q1 tables and figures
 python 03_q1_queue_dynamics.py      # Q1 queue per day
 python 04_write_results_q1.py       # results_Q1.md
 python 05_q3_same_months.py         # Q3
 python 06_q2_associations.py        # Q2
 python 07_draft_berth.py            # draft and berth time (supplementary)
-python 08_manual_check_sample.py    # stratified sample of 45 visits (fixed seed)
+python 08_manual_check_sample.py    # stratified sample of 45 visits (fixed seed), drawn from the table before the fixes
 python 09_manual_check_review.py    # 30 visits: SELECT points and zones, maps, automatic checks (use --no-fetch with the cache)
 python 11_second_review_facts.py    # second look at the 10 most doubtful visits (facts from the cached points)
 python 10_manual_check_compile.py   # results, summary, errors for Role B, section in results_Q2_Q3.md
+python 13_before_after.py           # old vs new visit table, the 30 reviewed visits, Role B's answers
 python 12_make_slides.py             # analysis/slides_role_C.pptx (5 slides with speaker notes)
 ```
 
@@ -137,8 +138,9 @@ The token is read from the environment only and is never written to a file. All 
 The shared rules (filters, variants, statistics, colours) are in `analysis/common.py`.
 ### Reliability check of visits
 
-**Reliability check:** 30 sampled visits (10 per port) were reviewed on maps with automatic checks; 12 correct, 11 roughly correct, 7 errors; the sample over-represents rare visit types, so the shares describe these 30 visits only.
-Findings (details in `analysis/results_Q2_Q3.md`, list for Role B in `analysis/tables/errors_for_role_B.csv`): waiting outside the anchorage zones is not counted, vessels shorter than 50 m create fake visits, `wait_hours` includes the transit from the anchorage to the berth, and some visits may be split calls.
+Reliability check: 30 visits sampled from the earlier version of the visit table were reviewed on maps with automatic checks: 12 correct, 11 roughly correct and 7 errors in that version (the sample over-represents rare visit types, so the shares describe these 30 visits only); the check led Role B to count waiting at sea and to remove vessels under 50 m, so all numbers here come from the rebuilt table, in which split calls (flagged, not merged) and the comparability of draft between the years remain open.
+
+Before and after (non-partial visits, share that waited / median wait of those): LA_LB 2021 32% / 69.9 h → 54% / 88.0 h, NYNJ 2021 10% / 14.0 h → 29% / 24.7 h, HOU 67% / 38.5 h → 71% / 38.9 h. Of the 14 problems sent to Role B, 10 are resolved, 1 is partly resolved and 3 are open. Details: `analysis/results_Q2_Q3.md` (section 'Before and after the reliability check'), `analysis/tables/before_after_*.csv`. The file names `08_manual_check_sample.py`, `09_manual_check_review.py`, `10_manual_check_compile.py` and `tables/manual_check_*.csv` keep their original names.
 
 ## Data sources
  

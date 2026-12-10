@@ -1,11 +1,13 @@
-"""Task 4: queue dynamics = number of ships simultaneously waiting at anchor, per day and port.
+"""Task 4: queue dynamics = number of ships simultaneously waiting before berthing, per day and port.
 
 Definition
-  A visit with wait_hours > 0 is "in the queue" during [arrival_ts, berth_ts).
+  A visit with wait_hours > 0 is "in the queue" during [arrival_ts, berth_ts). Since the fix after the reliability check,
+  arrival_ts is the start of the first stop of the visit, which can be a stop at an anchorage or at sea outside every zone
+  (waiting_area), so the queue counts both; the last part of the interval is the trip to the berth (median 1-5 h).
   The queue length at an instant t is the number of such intervals containing t. It is evaluated on an
   hourly grid; the daily value is the MEAN over the 24 hourly values of the local calendar day of the
   port (time-averaged queue); the daily MAX is stored as well.
-  Population: anchored visits only (wait_hours > 0), is_partial excluded (common.load_visits).
+  Population: visits that waited (wait_hours > 0), is_partial excluded (common.load_visits).
 
 Outputs
   tables/q1_queue_daily.csv     port, year, variant, date, queue_mean, queue_max
@@ -59,7 +61,7 @@ monthly = daily.groupby(["variant", "port", "year", "month"]).agg(queue_mean=("q
                                                                     queue_max=("queue_max", "max")).reset_index()
 save_table(monthly.round(3), "q1_queue_monthly.csv")
 pd.set_option("display.width", 220, "display.max_columns", 30, "display.max_rows", 500)
-print("=== Mean number of ships waiting at anchor, by month (anchored visits; variant a) ===")
+print("=== Mean number of ships waiting, by month (visits that waited; variant a) ===")
 print(monthly[monthly.variant == "a_all"].pivot_table(index=["port", "year"], columns="month", values="queue_mean").round(1).to_string())
 print("\n=== same, variant b (has_gaps = false) -- NOTE: undercounts the queue (it drops visits) ===")
 print(monthly[monthly.variant == "b_no_gaps"].pivot_table(index=["port", "year"], columns="month", values="queue_mean").round(1).to_string())
@@ -99,11 +101,11 @@ print(edge.round(2).to_string(index=False))
 
 # --- 4b. suspicious days (possible AIS/NOAA data outages) -------------------------------------------------
 # Signature of an outage: the queue collapses for a day or more (visits are split / ships "disappear") and is
-# followed by a burst of new anchored arrivals when the signals come back. Rule (descriptive, variant a):
+# followed by a burst of new arrivals that wait when the signals come back. Rule (descriptive, variant a):
 #   collapse: daily mean queue < 25 % of the median of the surrounding +-14 days (median >= 3 ships)
-#   burst   : anchored arrivals that (UTC) day > 3x the median of the surrounding +-14 days (median >= 3)
+#   burst   : arrivals of visits that waited that (UTC) day > 3x the median of the surrounding +-14 days (median >= 3)
 anom = []
-a_all = df[df["anchored"]]
+a_all = df[df["waited"]]
 for port in PORTS:
     for year in YEARS:
         g = daily[(daily.variant == "a_all") & (daily.port == port) & (daily.year == year)].set_index("date")["queue_mean"]
@@ -114,7 +116,7 @@ for port in PORTS:
         arr = arr.reindex(pd.date_range(f"{year}-01-01", f"{year}-12-31"), fill_value=0)
         med = arr.rolling(29, center=True, min_periods=15).median()
         for d_, v in arr[(arr > 3 * med) & (med >= 3)].items():
-            anom.append(dict(port=port, year=year, date=d_.date(), kind="anchored-arrival burst", value=int(v), surrounding_median=round(med[d_], 1)))
+            anom.append(dict(port=port, year=year, date=d_.date(), kind="waiting-arrival burst", value=int(v), surrounding_median=round(med[d_], 1)))
 anom = pd.DataFrame(anom).sort_values(["port", "date"])
 save_table(anom, "q1_queue_anomalies.csv")
 print("\n=== Suspicious days (queue collapse / arrival burst), variant a ===")
@@ -136,14 +138,14 @@ for r, port in enumerate(PORTS):
         ax.set_xticks(pd.date_range(f"{year}-01-01", periods=12, freq="MS"), ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
         ax.set_ylim(bottom=0)
         if k == 0:
-            ax.set_ylabel("Ships waiting at anchor\n(daily mean, count)")
+            ax.set_ylabel("Ships waiting\n(daily mean, count)")
         if r == 2:
             ax.set_xlabel("Month (local calendar day of the port)")
 handles = [Line2D([], [], color="#666666", lw=0.8, alpha=0.6, label="daily mean, variant (a) all visits"),
            Line2D([], [], color="#666666", lw=2.2, label="7-day centred average, variant (a)"),
            Line2D([], [], color="#444444", lw=1.5, ls="--", label="7-day average, variant (b) has_gaps=false (undercounts)")]
 fig.legend(handles=handles, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.01))
-fig.suptitle("Queue at anchor: number of ships simultaneously waiting (anchored visits, wait_hours > 0); colour = port", fontsize=12)
+fig.suptitle("Queue: number of ships simultaneously waiting before berthing (visits with wait_hours > 0; at anchor or at sea); colour = port", fontsize=11.5)
 fig.tight_layout(rect=(0, 0.03, 1, 0.97))
 save_fig(fig, "q1_queue_daily.png")
 plt.close(fig)

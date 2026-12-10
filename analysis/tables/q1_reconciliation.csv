@@ -1,7 +1,11 @@
-dataset,year,n_all,n_anchored,median_wait_anchored,share_gt24h_of_ALL_visits,share_gt24h_of_ANCHORED_visits
-raw table (incl. is_partial) = what Role B used,2021,3800,1214,70.811,0.2421,0.7578
-raw table (incl. is_partial) = what Role B used,2024,3531,815,43.682,0.1541,0.6675
-excluding is_partial (variant a),2021,3724,1194,69.8875,0.2422,0.7554
-excluding is_partial (variant a),2024,3477,802,43.194,0.1533,0.6646
-excluding is_partial + has_gaps=false (variant b),2021,2505,583,40.254,0.1517,0.6518
-excluding is_partial + has_gaps=false (variant b),2024,2782,585,35.37,0.1312,0.6239
+dataset,year,n_all,n_waited,median_wait_waited,share_gt24h_of_ALL_visits,share_gt24h_of_WAITED_visits
+"OLD table, incl. is_partial = what Role B reported first",2021,3800,1214,70.811,0.2421,0.7578
+"OLD table, incl. is_partial = what Role B reported first",2024,3531,815,43.682,0.1541,0.6675
+"OLD table, excluding is_partial",2021,3724,1194,69.8875,0.2422,0.7554
+"OLD table, excluding is_partial",2024,3477,802,43.194,0.1533,0.6646
+"NEW table, incl. is_partial",2021,3531,1889,87.915,0.4308,0.8052
+"NEW table, incl. is_partial",2024,3451,966,41.4885,0.1791,0.6398
+"NEW table, excluding is_partial (variant a) = headline",2021,3444,1852,88.006,0.4329,0.8051
+"NEW table, excluding is_partial (variant a) = headline",2024,3395,949,41.044,0.1779,0.6365
+"NEW table, excluding is_partial + has_gaps=false (variant b)",2021,2034,798,45.9255,0.2675,0.6817
+"NEW table, excluding is_partial + has_gaps=false (variant b)",2024,2727,699,33.602,0.1525,0.5951

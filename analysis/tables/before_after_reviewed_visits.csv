@@ -1,0 +1,31 @@
+old_visit_id,port,review_verdict,review_issue,status,new_visit_id,old_wait_h,new_wait_h,waiting_area,wait_anchorage_h,wait_outside_h,hours_since_prev_visit
+HOU-338619000-202101011739,HOU,correct,,same id,HOU-338619000-202101011739,21.944,21.944,anchorage,20.096,0.0,
+HOU-371732000-202102040551,HOU,roughly_correct,neighbour_visit_regrouping,same id,HOU-371732000-202102040551,241.525,241.525,anchorage,239.422,0.0,1.873
+HOU-219153000-202104030827,HOU,error,wait_includes_transit,same id,HOU-219153000-202104030827,8.324,8.324,anchorage,3.924,0.0,
+HOU-372905000-202104280932,HOU,roughly_correct,wait_includes_transit,same id,HOU-372905000-202104280932,33.206,33.206,anchorage,26.685,0.0,
+HOU-257514000-202106070522,HOU,roughly_correct,neighbour_visit_regrouping,same id,HOU-257514000-202106070522,82.504,82.504,anchorage,77.676,0.0,4.238
+HOU-636016649-202106240959,HOU,correct,,same id,HOU-636016649-202106240959,0.0,0.0,none,0.0,0.0,490.036
+HOU-538005955-202107132320,HOU,roughly_correct,wait_includes_transit,same id,HOU-538005955-202107132320,20.078,20.078,anchorage,17.162,0.0,227.141
+HOU-354617000-202110030535,HOU,roughly_correct,neighbour_visit_regrouping,same id,HOU-354617000-202110030535,0.0,0.0,none,0.0,0.0,
+HOU-563133700-202112061350,HOU,correct,,same id,HOU-563133700-202112061350,0.0,0.0,none,0.0,0.0,163.607
+HOU-259645000-202403052302,HOU,roughly_correct,missed_wait_outside_zones,id changed (arrival now starts at the wait at sea),HOU-259645000-202403050610,0.0,16.855,outside,0.0,6.291,9.508
+LA_LB-636018807-202102130241,LA_LB,roughly_correct,data_gap_inside_visit,same id,LA_LB-636018807-202102130241,266.529,266.529,anchorage,265.44,0.0,
+LA_LB-356581000-202105251149,LA_LB,roughly_correct,sparse_points_before_arrival,same id,LA_LB-356581000-202105251149,0.0,0.0,none,0.0,0.0,14.552
+LA_LB-249510000-202106101443,LA_LB,correct,,same id,LA_LB-249510000-202106101443,229.803,229.803,anchorage,228.684,0.0,
+LA_LB-538008553-202106301548,LA_LB,roughly_correct,long_stay_layup,same id,LA_LB-538008553-202106301548,0.0,0.0,none,0.0,0.0,
+LA_LB-228342900-202112182311,LA_LB,correct,,same id,LA_LB-228342900-202112182311,0.0,0.0,none,0.0,0.0,
+LA_LB-229779000-202401021046,LA_LB,correct,,same id,LA_LB-229779000-202401021046,0.0,0.0,none,0.0,0.0,
+LA_LB-431323000-202401051355,LA_LB,correct,,same id,LA_LB-431323000-202401051355,0.0,0.0,none,0.0,0.0,
+LA_LB-563087300-202409150120,LA_LB,correct,,same id,LA_LB-563087300-202409150120,0.0,0.0,none,0.0,0.0,
+LA_LB-563153700-202410081410,LA_LB,correct,,same id,LA_LB-563153700-202410081410,11.151,11.151,anchorage,9.613,0.0,
+LA_LB-538007896-202410170325,LA_LB,roughly_correct,data_gap_inside_visit,same id,LA_LB-538007896-202410170325,141.836,141.836,anchorage,133.636,0.0,
+NYNJ-249329000-202101130501,NYNJ,error,wait_includes_non_waiting_time_and_split_call,same id,NYNJ-249329000-202101130501,24.999,24.999,both,14.135,3.922,1.811
+NYNJ-368013820-202105212206,NYNJ,error,small_harbour_vessel,removed (vessel under 50 m),,3.084,,,,,
+NYNJ-477948800-202106060614,NYNJ,correct,,same id,NYNJ-477948800-202106060614,0.0,0.0,none,0.0,0.0,298.572
+NYNJ-367065790-202107031417,NYNJ,error,small_harbour_vessel,removed (vessel under 50 m),,0.0,,,,,
+NYNJ-353117000-202107141510,NYNJ,correct,,same id,NYNJ-353117000-202107141510,0.0,0.0,none,0.0,0.0,249.637
+NYNJ-538006893-202108011353,NYNJ,roughly_correct,missed_wait_outside_zones,id changed (arrival now starts at the wait at sea),NYNJ-538006893-202108010803,0.0,5.841,outside,0.0,2.72,
+NYNJ-477213800-202110062210,NYNJ,error,missed_wait_outside_zones,id changed (arrival now starts at the wait at sea),NYNJ-477213800-202110031621,0.0,77.816,outside,0.0,73.444,
+NYNJ-367393330-202111071315,NYNJ,error,small_harbour_vessel,removed (vessel under 50 m),,0.0,,,,,
+NYNJ-373582000-202401081057,NYNJ,correct,,same id,NYNJ-373582000-202401081057,0.0,0.0,none,0.0,0.0,
+NYNJ-219490000-202403171200,NYNJ,error,missed_wait_outside_zones,id changed (arrival now starts at the wait at sea),NYNJ-219490000-202403142112,0.0,62.794,outside,0.0,58.586,3.059

@@ -7,7 +7,7 @@ import pandas as pd
 from common import DATA_DIR, TABLE_DIR
 
 IDS = [l.strip() for l in open(TABLE_DIR / "second_review_ids.txt") if l.strip()]
-fct = pd.read_parquet(DATA_DIR / "fct_port_visit.parquet")
+fct = pd.read_parquet(DATA_DIR / "fct_port_visit_before_review.parquet")  # the reviewed visits belong to the table before the fixes
 for c in ["arrival_ts", "berth_ts", "departure_ts"]:
     fct[c] = pd.to_datetime(fct[c], utc=True)
 dv = pd.read_parquet(DATA_DIR / "dim_vessel.parquet") if (DATA_DIR / "dim_vessel.parquet").exists() else None

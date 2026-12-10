@@ -1,12 +1,14 @@
-"""Task 1: export the two small gold tables from Databricks to Parquet.
+"""Task 1: export the small gold tables from Databricks to Parquet.
 
-Read-only: runs plain SELECT statements against ships.gold.fct_port_visit and
-ships.gold.dim_vessel only. Credentials come from environment variables
+Read-only: runs plain SELECT statements against ships.gold.fct_port_visit,
+ships.gold.dim_vessel and (for the before/after comparison only)
+ships.gold.fct_port_visit_before_review. Credentials come from environment variables
 (DATABRICKS_HOST, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN); nothing is printed
 or written to disk.
 
 Usage:  python analysis/01_export_data.py
-Output: analysis/data/fct_port_visit.parquet, analysis/data/dim_vessel.parquet
+Output: analysis/data/fct_port_visit.parquet, analysis/data/dim_vessel.parquet,
+        analysis/data/fct_port_visit_before_review.parquet (the table before the reliability fixes)
 """
 import os
 from pathlib import Path
@@ -18,8 +20,9 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 TABLES = {
     "fct_port_visit": "ships.gold.fct_port_visit",
     "dim_vessel": "ships.gold.dim_vessel",
+    "fct_port_visit_before_review": "ships.gold.fct_port_visit_before_review",
 }
-EXPECTED_ROWS = {"fct_port_visit": 35_332, "dim_vessel": None}  # dim_vessel: 9,387 *vessels* (SCD2 => more rows)
+EXPECTED_ROWS = {"fct_port_visit": 33_962, "fct_port_visit_before_review": 35_332, "dim_vessel": None}  # dim_vessel: 9,387 *vessels* (SCD2 => more rows)
 EXPECTED_VESSELS = 9_387
 
 
@@ -50,6 +53,10 @@ def report(dfs: dict[str, pd.DataFrame]) -> None:
 
     print("\n===== Checks against the notes =====")
     print(f"fct_port_visit rows: {len(f):,} (expected {EXPECTED_ROWS['fct_port_visit']:,})")
+    b = dfs["fct_port_visit_before_review"]
+    print(f"fct_port_visit_before_review rows: {len(b):,} (expected {EXPECTED_ROWS['fct_port_visit_before_review']:,})")
+    new_cols = ["wait_anchorage_hours", "wait_outside_hours", "n_outside_stops", "waiting_area", "hours_since_prev_visit"]
+    print("new columns present:", {c: c in f.columns for c in new_cols})
     print(f"fct visit_id unique: {f['visit_id'].is_unique}")
     print(f"dim_vessel rows: {len(d):,}; distinct mmsi: {d['mmsi'].nunique():,} (expected {EXPECTED_VESSELS:,})")
     if "is_current" in d:
