@@ -37,7 +37,13 @@ CATEGORICAL = ["port_area", "waiting_place", "vessel_type"]
 NUMERIC = ["length", "width", "draft_before", "draft_missing", "arrival_hour_local", "arrival_dow_local",
            "arrival_month", "is_weekend_num", "ships_waiting_port", "ships_waiting_same_type",
            "ships_waiting_same_anchorage", "arrivals_7d", "berthed_7d", "avg_wait_7d", "median_wait_7d",
-           "avg_wait_7d_same_type"]
+           "avg_wait_7d_same_type",
+           # the ship's history at this port and at its usual berth
+           "prev_wait", "days_since_prev", "n_prev_visits", "berth_calls_14d", "berth_median_wait_14d",
+           "berth_share_waited_14d", "berth_median_wait_90d", "queue_same_berth",
+           # how the ship behaved on arrival (24 h before the stop to 1 h after)
+           "approach_sog_24h", "approach_sog_3h", "approach_max_sog", "stop_lat", "stop_lon", "stop_dist_km",
+           "stop_status", "first_hour_sog", "first_hour_drift_deg"]
 
 feats = spark.sql(f"""
   SELECT *, CAST(draft_before IS NULL AS DOUBLE) AS draft_missing,
