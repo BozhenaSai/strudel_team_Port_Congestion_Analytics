@@ -4,3 +4,4 @@ analysis/data/
 __pycache__/
 *.pyc
 analysis/docs/*.pdf
+analysis/docs/role_B_notes.md
