@@ -18,10 +18,13 @@ DEFAULTS = {
     "min_type_code": 70,          # AIS type codes 70-79 cargo, 80-89 tanker
     "max_type_code": 89,
     # fct_port_visit
+    "visit_table": "fct_port_visit",  # target table; a different name builds a test copy next to it
     "stop_sog_kn": 1.0,           # at or below this speed the ship is "not moving"
     "merge_gap_minutes": 120,     # two stops of the same kind closer than this are one stop (GPS flicker)
-    "min_anchor_minutes": 60,     # shorter anchor stops are ignored (minimum waiting time)
+    "min_anchor_minutes": 60,     # shorter waiting stops (anchorage or outside zones) are ignored
     "min_berth_minutes": 120,     # shorter port stops are not a berth call
+    "min_length_m": 50,           # shorter "cargo/tanker" ships are harbour craft and bunker barges
+    "harbour_buffer_deg": 0.02,   # slow points within ~2 km of the berths' convex hull are not "waiting at sea"
     "split_gap_hours": 6,         # silence longer than this always breaks a stop
     "link_gap_hours": 12,         # stops further apart than this belong to different visits
     "max_gap_minutes": 60,        # a silence longer than this inside a visit sets has_gaps
@@ -95,16 +98,16 @@ SELECT * FROM (
 # ---------------------------------------------------------------------------
 
 CREATE_VISITS = """
-CREATE TABLE IF NOT EXISTS {catalog}.gold.fct_port_visit (
+CREATE TABLE IF NOT EXISTS {catalog}.gold.{visit_table} (
   visit_id STRING COMMENT 'port_area-mmsi-arrival time (yyyyMMddHHmm, UTC)',
   mmsi STRING,
   port_area STRING,
-  anchorage_zone_id STRING COMMENT 'anchorage where the ship waited longest; NULL if it went straight to berth',
+  anchorage_zone_id STRING COMMENT 'official anchorage where the ship waited longest; NULL if it did not wait in one',
   berth_zone_id STRING COMMENT 'port polygon where the ship stayed longest',
-  arrival_ts TIMESTAMP COMMENT 'start of the first stop of the visit (anchor, or berth if no anchor stop), UTC',
+  arrival_ts TIMESTAMP COMMENT 'start of the first stop of the visit (waiting stop, or berth if it did not wait), UTC',
   berth_ts TIMESTAMP COMMENT 'start of the first berth stop, UTC',
   departure_ts TIMESTAMP COMMENT 'end of the last berth stop, UTC',
-  wait_hours DOUBLE COMMENT 'berth_ts - arrival_ts; 0 when the ship did not anchor',
+  wait_hours DOUBLE COMMENT 'berth_ts - arrival_ts, includes the trip to the berth; 0 when the ship did not wait',
   berth_hours DOUBLE COMMENT 'total time of the berth stops',
   draft_before DOUBLE COMMENT 'first reported draft from 6 h before arrival to berth_ts',
   draft_after DOUBLE COMMENT 'last reported draft from berth_ts to 6 h after departure',
@@ -116,37 +119,56 @@ CREATE TABLE IF NOT EXISTS {catalog}.gold.fct_port_visit (
   width DOUBLE,
   has_gaps BOOLEAN COMMENT 'a silence longer than max_gap_minutes between arrival and departure',
   max_gap_hours DOUBLE COMMENT 'longest silence between arrival and departure',
-  n_anchor_stops INT,
+  n_anchor_stops INT COMMENT 'waiting stops in an official anchorage',
   n_berth_stops INT,
   is_partial BOOLEAN COMMENT 'visit touches the start or the end of the loaded data, so times may be cut',
-  arrival_date DATE COMMENT 'date of arrival_ts, used to rewrite a date range'
+  arrival_date DATE COMMENT 'date of arrival_ts, used to rewrite a date range',
+  wait_anchorage_hours DOUBLE COMMENT 'time stopped in official anchorages before the berth',
+  wait_outside_hours DOUBLE COMMENT 'time stopped outside every zone before the berth (waiting at sea)',
+  n_outside_stops INT COMMENT 'waiting stops outside every zone',
+  waiting_area STRING COMMENT 'none, anchorage, outside or both',
+  hours_since_prev_visit DOUBLE COMMENT 'arrival_ts minus the departure of the same ship''s previous visit in this port'
 )
 CLUSTER BY (port_area, arrival_date)
 COMMENT 'one row per reconstructed port visit'
 """
 
 # Steps (all per ship, ordered by time):
-#   1. point state: anchor / berth when slow in an anchorage / port zone, otherwise move
+#   1. point state when slow: anchor (in an anchorage), berth (in a port zone) or outside
+#      (in no zone and away from the harbour: ships also wait at sea, especially LA/LB in 2021).
+#      Inside the harbour (convex hull of the port polygons + harbour_buffer_deg) a slow ship
+#      outside every zone is more likely at a berth we didn't draw, so it counts as move.
 #   2. runs: consecutive points with the same state and zone (a long silence also cuts a run)
 #   3. stops: stationary runs; same-kind runs closer than merge_gap are merged
 #      (handles GPS flicker across zone borders and short speed spikes)
-#   4. short stops are dropped (min_anchor_minutes / min_berth_minutes)
-#   5. visits: a new visit starts after a gap > link_gap or when an anchor stop follows a
+#   4. short stops are dropped (min_anchor_minutes for waiting stops, min_berth_minutes)
+#   5. visits: a new visit starts after a gap > link_gap or when a waiting stop follows a
 #      berth stop; a visit must have at least one berth stop (ships passing by are not visits)
-#   6. measures: times, waits, drafts, gaps
+#   6. measures: times, waits (split into anchorage / outside), drafts, gaps
+#   7. ships shorter than min_length_m are dropped (unknown length is kept)
 INSERT_VISITS = """
-INSERT INTO {catalog}.gold.fct_port_visit
+INSERT INTO {catalog}.gold.{visit_table}
 REPLACE WHERE arrival_date BETWEEN DATE'{start_date}' AND DATE'{end_date}'
 SELECT * FROM (
-  WITH pts AS (
-    SELECT mmsi, port_area, event_ts, sog, draft, zone_id,
-           CASE WHEN zone_type = 'anchorage' AND sog <= {stop_sog_kn} THEN 'anchor'
-                WHEN zone_type IN ('port', 'berth') AND sog <= {stop_sog_kn} THEN 'berth'
+  WITH harbour AS (
+    SELECT port_area,
+           st_buffer(st_convexhull(st_union_agg(st_geomfromwkt(geometry_wkt))), {harbour_buffer_deg}) AS geom
+    FROM {catalog}.gold.dim_zone
+    WHERE zone_type IN ('port', 'berth')
+    GROUP BY port_area
+  ),
+  pts AS (
+    SELECT p.mmsi, p.port_area, p.event_ts, p.sog, p.draft, p.zone_id,
+           CASE WHEN p.zone_type = 'anchorage' AND p.sog <= {stop_sog_kn} THEN 'anchor'
+                WHEN p.zone_type IN ('port', 'berth') AND p.sog <= {stop_sog_kn} THEN 'berth'
+                WHEN p.zone_id IS NULL AND p.sog <= {stop_sog_kn}
+                     AND NOT coalesce(st_contains(h.geom, st_point(p.lon, p.lat)), false) THEN 'outside'
                 ELSE 'move' END AS state,
-           (unix_timestamp(event_ts)
-             - unix_timestamp(lag(event_ts) OVER (PARTITION BY mmsi, port_area ORDER BY event_ts))) / 60.0 AS gap_min
-    FROM {catalog}.silver.silver_ais_zoned
-    WHERE event_date BETWEEN date_sub(DATE'{start_date}', {context_days}) AND date_add(DATE'{end_date}', {context_days})
+           (unix_timestamp(p.event_ts)
+             - unix_timestamp(lag(p.event_ts) OVER (PARTITION BY p.mmsi, p.port_area ORDER BY p.event_ts))) / 60.0 AS gap_min
+    FROM {catalog}.silver.silver_ais_zoned p
+    LEFT JOIN harbour h ON h.port_area = p.port_area
+    WHERE p.event_date BETWEEN date_sub(DATE'{start_date}', {context_days}) AND date_add(DATE'{end_date}', {context_days})
   ),
   bounds AS (
     SELECT port_area, min(event_ts) AS data_start, max(event_ts) AS data_end FROM pts GROUP BY port_area
@@ -184,13 +206,13 @@ SELECT * FROM (
   stops_kept AS (
     SELECT *, (unix_timestamp(end_ts) - unix_timestamp(start_ts)) / 3600.0 AS hours
     FROM stops
-    WHERE (state = 'anchor' AND unix_timestamp(end_ts) - unix_timestamp(start_ts) >= {min_anchor_minutes} * 60)
+    WHERE (state IN ('anchor', 'outside') AND unix_timestamp(end_ts) - unix_timestamp(start_ts) >= {min_anchor_minutes} * 60)
        OR (state = 'berth'  AND unix_timestamp(end_ts) - unix_timestamp(start_ts) >= {min_berth_minutes} * 60)
   ),
   chained AS (
     SELECT *,
            CASE WHEN lag(state) OVER w IS NULL
-                  OR (lag(state) OVER w = 'berth' AND state = 'anchor')
+                  OR (lag(state) OVER w = 'berth' AND state IN ('anchor', 'outside'))
                   OR unix_timestamp(start_ts) - unix_timestamp(lag(end_ts) OVER w) > {link_gap_hours} * 3600
                 THEN 1 ELSE 0 END AS new_visit
     FROM stops_kept
@@ -205,12 +227,22 @@ SELECT * FROM (
            max_by(CASE WHEN state = 'anchor' THEN zone_id END, CASE WHEN state = 'anchor' THEN hours END) AS anchorage_zone_id,
            max_by(CASE WHEN state = 'berth' THEN zone_id END, CASE WHEN state = 'berth' THEN hours END) AS berth_zone_id,
            CAST(count_if(state = 'anchor') AS INT) AS n_anchor_stops,
-           CAST(count_if(state = 'berth') AS INT) AS n_berth_stops
+           CAST(count_if(state = 'berth') AS INT) AS n_berth_stops,
+           CAST(count_if(state = 'outside') AS INT) AS n_outside_stops,
+           coalesce(sum(CASE WHEN state = 'anchor' THEN hours END), 0) AS wait_anchorage_hours,
+           coalesce(sum(CASE WHEN state = 'outside' THEN hours END), 0) AS wait_outside_hours
     FROM (SELECT *, sum(new_visit) OVER (PARTITION BY mmsi, port_area ORDER BY start_ts) AS visit_seq FROM chained)
     GROUP BY mmsi, port_area, visit_seq
     HAVING count_if(state = 'berth') > 0
   ),
-  -- anchor stops after the last berth stop of a visit start a new (anchor-only) chain and are dropped
+  -- the previous visit of the same ship helps to spot one call split in two (berth shift via an anchorage)
+  visits_prev AS (
+    SELECT *, (unix_timestamp(arrival_ts)
+                - unix_timestamp(lag(departure_ts) OVER (PARTITION BY mmsi, port_area ORDER BY arrival_ts))) / 3600.0
+              AS hours_since_prev_visit
+    FROM visits
+  ),
+  -- waiting stops after the last berth stop of a visit start a new chain without a berth and are dropped
   visit_pts AS (
     SELECT v.mmsi, v.port_area, v.arrival_ts,
            max(CASE WHEN z.event_ts > v.arrival_ts AND z.event_ts <= v.departure_ts THEN z.gap_min END) AS max_gap_min,
@@ -247,13 +279,22 @@ SELECT * FROM (
          v.n_anchor_stops, v.n_berth_stops,
          (unix_timestamp(v.arrival_ts) - unix_timestamp(b.data_start) < {split_gap_hours} * 3600
            OR unix_timestamp(b.data_end) - unix_timestamp(v.departure_ts) < {split_gap_hours} * 3600) AS is_partial,
-         to_date(v.arrival_ts) AS arrival_date
-  FROM visits v
+         to_date(v.arrival_ts) AS arrival_date,
+         round(v.wait_anchorage_hours, 3) AS wait_anchorage_hours,
+         round(v.wait_outside_hours, 3) AS wait_outside_hours,
+         v.n_outside_stops,
+         CASE WHEN v.n_anchor_stops > 0 AND v.n_outside_stops > 0 THEN 'both'
+              WHEN v.n_anchor_stops > 0 THEN 'anchorage'
+              WHEN v.n_outside_stops > 0 THEN 'outside'
+              ELSE 'none' END AS waiting_area,
+         round(v.hours_since_prev_visit, 3) AS hours_since_prev_visit
+  FROM visits_prev v
   JOIN bounds b ON b.port_area = v.port_area
   LEFT JOIN visit_pts vp ON vp.mmsi = v.mmsi AND vp.port_area = v.port_area AND vp.arrival_ts = v.arrival_ts
   LEFT JOIN vessel ve ON ve.mmsi = v.mmsi
   LEFT JOIN {catalog}.gold.dim_vessel_type t ON t.vessel_type_code = ve.vessel_type_code
   WHERE to_date(v.arrival_ts) BETWEEN DATE'{start_date}' AND DATE'{end_date}'
+    AND coalesce(ve.length, {min_length_m}) >= {min_length_m}
 )
 """
 
@@ -378,8 +419,11 @@ SELECT port_area,
        round(100 * avg(CAST(has_gaps AS INT)), 1) AS pct_has_gaps,
        round(100 * avg(CAST(is_partial AS INT)), 1) AS pct_partial,
        round(percentile_approx(wait_hours, 0.5), 1) AS median_wait_h,
-       round(100 * avg(CAST(wait_hours > 24 AS INT)), 1) AS pct_wait_gt_24h
-FROM {catalog}.gold.fct_port_visit
+       round(100 * avg(CAST(wait_hours > 24 AS INT)), 1) AS pct_wait_gt_24h,
+       round(100 * avg(CAST(waiting_area IN ('outside', 'both') AS INT)), 1) AS pct_waited_outside,
+       count_if(abs(wait_anchorage_hours + wait_outside_hours - wait_hours) > 0.001
+                AND wait_anchorage_hours + wait_outside_hours > wait_hours) AS stops_longer_than_wait
+FROM {catalog}.gold.{visit_table}
 WHERE arrival_date BETWEEN DATE'{start_date}' AND DATE'{end_date}'
 GROUP BY port_area
 ORDER BY port_area
